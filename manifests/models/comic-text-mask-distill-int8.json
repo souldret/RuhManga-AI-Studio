@@ -1,0 +1,68 @@
+{
+  "schema_version": 1,
+  "model_id": "comic-text-mask-distill-int8",
+  "display_name": "Comic Text Mask Distill (UNet-ResNet18 QDQ INT8, Glyph Strokes)",
+  "model_kind": "segmentation",
+  "architecture": "UNet (ResNet-18 encoder, ~14.3M params, static QDQ INT8 distilled from BiRefNet glyph)",
+  "version": "6.0.0",
+  "revision": "4211fd234d4522a25a04fb02df016a8545538edd",
+  "source_repository": "https://huggingface.co/cinderella233/comic-text-mask-distill",
+  "source_url": "https://huggingface.co/cinderella233/comic-text-mask-distill/resolve/4211fd234d4522a25a04fb02df016a8545538edd/comic-text-mask-distill-int8.onnx",
+  "license": "DINOv3 License (Meta — NOT MIT; must accompany redistribution)",
+  "model_format": "onnx",
+  "precision": "int8",
+  "file_size_bytes": 14484583,
+  "sha256": "aa93b017e91caabefed67a3a47aca9cfbc60ff48ca011ba3664f1ae9404cab45",
+  "files": [
+    {
+      "filename": "comic-text-mask-distill-int8.onnx",
+      "role": "primary_model",
+      "source_url": "https://huggingface.co/cinderella233/comic-text-mask-distill/resolve/4211fd234d4522a25a04fb02df016a8545538edd/comic-text-mask-distill-int8.onnx",
+      "file_size_bytes": 14484583,
+      "sha256": "aa93b017e91caabefed67a3a47aca9cfbc60ff48ca011ba3664f1ae9404cab45"
+    }
+  ],
+  "input_metadata": [
+    {
+      "name": "image",
+      "dtype": "uint8",
+      "shape": ["1", "3", "256", "256"],
+      "description": "Raw UInt8 RGB crop letterboxed at center with 0 zero-padding, NCHW. Normalization is baked into the ONNX graph."
+    }
+  ],
+  "output_metadata": [
+    {
+      "name": "mask",
+      "dtype": "float32",
+      "shape": ["1", "1", "256", "256"],
+      "description": "Per-pixel glyph stroke probability in [0.0, 1.0]. Sigmoid is baked into the ONNX graph."
+    }
+  ],
+  "preprocessing": {
+    "resize_mode": "letterbox_center",
+    "target_width": 256,
+    "target_height": 256,
+    "interpolation": "bilinear",
+    "channel_order": "rgb",
+    "layout": "nchw",
+    "normalization": "embedded_in_graph",
+    "auxiliary_inputs": []
+  },
+  "postprocessing": {
+    "box_format": null,
+    "coordinate_space": "crop_letterbox_center",
+    "default_confidence_threshold": 0.5,
+    "max_queries": null,
+    "notes": "Distilled student of muscgab/manga-text-mask-birefnet (DINOv3 License). Threshold prob >= 0.5; strip center letterbox padding and resize back to crop dimensions. Predicts per-stroke glyph masks."
+  },
+  "class_mapping": [],
+  "supported_devices": ["cpu"],
+  "onnx_opset": null,
+  "contract_verified": true,
+  "known_limitations": [
+    "Governed by Meta DINOv3 License (custom non-MIT terms); must not be redistributed without DINOv3 LICENSE.",
+    "Extreme aspect ratios (> 10:1) degrade at 256x256 input.",
+    "Short sides below 16-32 px were not trained.",
+    "Static QDQ INT8 is tuned for CPU; GPU speedup is not assumed."
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "model_id": "paddle-ocr-v5-english",
+  "display_name": "PP-OCRv5 English Mobile Recognition (ONNX, CTC)",
+  "model_kind": "ocr",
+  "architecture": "PP-OCRv5 Mobile Recognition (SVTR/PPLCNet + CTC)",
+  "version": "5.0.0",
+  "revision": "7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65",
+  "source_repository": "https://huggingface.co/monkt/paddleocr-onnx",
+  "source_url": "https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65/languages/english/rec.onnx",
+  "license": "Apache-2.0",
+  "model_format": "onnx",
+  "precision": "fp32",
+  "file_size_bytes": 7830888,
+  "sha256": "4e16deb22c4da6468bdca539b2cd3c8687825538b67109177c47d359ab994cd7",
+  "files": [
+    {
+      "filename": "rec.onnx",
+      "role": "primary_model",
+      "source_url": "https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65/languages/english/rec.onnx",
+      "file_size_bytes": 7830888,
+      "sha256": "4e16deb22c4da6468bdca539b2cd3c8687825538b67109177c47d359ab994cd7"
+    },
+    {
+      "filename": "dict.txt",
+      "role": "vocabulary",
+      "source_url": "https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65/languages/english/dict.txt",
+      "file_size_bytes": 1416,
+      "sha256": "e025a66d31f327ba0c232e03f407ae8d105e1e709e7ccb3f408aa778c24e70d6"
+    },
+    {
+      "filename": "config.json",
+      "role": "config",
+      "source_url": "https://huggingface.co/monkt/paddleocr-onnx/resolve/7b02d0a30a07ba2b92ad1ff5a8941ae2c633de65/languages/english/config.json",
+      "file_size_bytes": 1038,
+      "sha256": "c7decf6d184bd44ed5dca9a5e7e4bd208d0bd9747e6d9d284de9e0bee2d22f6a"
+    }
+  ],
+  "input_metadata": [
+    {
+      "name": "x",
+      "dtype": "float32",
+      "shape": ["batch", "3", "48", "dynamic_width"],
+      "description": "Single text line resized preserving aspect ratio to target height, normalized (x/255 - 0.5)/0.5, NCHW."
+    }
+  ],
+  "output_metadata": [
+    {
+      "name": "fetch_name_0",
+      "dtype": "float32",
+      "shape": ["batch", "seq_len", "438"],
+      "description": "Per-timestep CTC character probabilities (blank=0, dict=1..N, trailing space=N+1)."
+    }
+  ],
+  "preprocessing": {
+    "resize_mode": "aspect_height_dynamic_width",
+    "target_width": null,
+    "target_height": 48,
+    "interpolation": "bilinear",
+    "channel_order": "bgr",
+    "layout": "nchw",
+    "normalization": "mean_0.5_std_0.5",
+    "auxiliary_inputs": []
+  },
+  "postprocessing": {
+    "box_format": null,
+    "coordinate_space": "text_line",
+    "default_confidence_threshold": null,
+    "max_queries": null,
+    "notes": "CTC greedy decoding with blank_idx=0, dictionary lines 1..N, trailing space token if num_classes == N + 2."
+  },
+  "class_mapping": [],
+  "supported_devices": ["cpu", "cuda"],
+  "onnx_opset": 11,
+  "contract_verified": true,
+  "supported_languages": ["english"],
+  "known_limitations": [
+    "Single-line horizontal recognizer; multi-line speech bubbles must be split into lines first.",
+    "Actual input height and output tensor name verified upon local ONNX inspection."
+  ]
+}

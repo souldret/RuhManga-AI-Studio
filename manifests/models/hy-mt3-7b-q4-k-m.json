@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "model_id": "hy-mt3-7b-q4-k-m",
+  "display_name": "Tencent Hy-MT3 7B (Q4_K_M GGUF, Primary Balanced Translation)",
+  "model_kind": "translation",
+  "architecture": "Hy-MT3 (7B dense causal translation LM)",
+  "version": "3.0",
+  "revision": "4447cb3fa166b0a9b7219fe942a7fa979ac46423",
+  "source_repository": "https://huggingface.co/tencent/Hy-MT3-7B-GGUF",
+  "source_url": "https://huggingface.co/tencent/Hy-MT3-7B-GGUF/resolve/4447cb3fa166b0a9b7219fe942a7fa979ac46423/Hy-MT3-7B-Q4_K_M.gguf",
+  "license": "Apache-2.0",
+  "model_format": "gguf",
+  "precision": "quantized",
+  "file_size_bytes": 5145531232,
+  "sha256": "e08a5098918c6615e1a84fbe714637237bfdc832e17761bdde4bb65878eb17c9",
+  "files": [
+    {
+      "filename": "Hy-MT3-7B-Q4_K_M.gguf",
+      "role": "primary_model",
+      "source_url": "https://huggingface.co/tencent/Hy-MT3-7B-GGUF/resolve/4447cb3fa166b0a9b7219fe942a7fa979ac46423/Hy-MT3-7B-Q4_K_M.gguf",
+      "file_size_bytes": 5145531232,
+      "sha256": "e08a5098918c6615e1a84fbe714637237bfdc832e17761bdde4bb65878eb17c9"
+    }
+  ],
+  "input_metadata": [],
+  "output_metadata": [],
+  "preprocessing": null,
+  "postprocessing": null,
+  "class_mapping": [],
+  "supported_devices": [
+    "cpu",
+    "cuda"
+  ],
+  "onnx_opset": null,
+  "contract_verified": true,
+  "supported_languages": [
+    "japanese",
+    "korean",
+    "chinese_simplified",
+    "chinese_traditional",
+    "english",
+    "turkish"
+  ],
+  "known_limitations": [
+    "Specialized translation model; no default system prompt (all instructions belong in the user message).",
+    "Requires ~5.6-6.5 GiB free RAM or VRAM with KV cache at 4096-8192 context."
+  ],
+  "llm_metadata": {
+    "parameter_count": "7B",
+    "quantization": "Q4_K_M",
+    "native_context_length": 8192,
+    "min_llama_cpp_release": "b13721",
+    "chat_template": "embedded_gguf_no_system_prompt",
+    "model_family": "hy_mt3",
+    "recommended_generation": {
+      "temperature": 0.7,
+      "top_p": 0.6,
+      "top_k": 20,
+      "repetition_penalty": 1.05,
+      "max_tokens": 4096
+    }
+  }
+}

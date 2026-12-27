@@ -1,0 +1,32 @@
+[package]
+name = "ruhmanga-editor"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Authoritative non-destructive manga editor document model, mask painting, clone stamp, revisioned history, autosave recovery, AI region reprocessing, and Rust compositor for RuhManga AI Studio."
+
+[dependencies]
+ruhmanga-cleaner = { path = "../cleaner", default-features = false }
+ruhmanga-core = { path = "../core" }
+ruhmanga-detection = { path = "../detection", default-features = false }
+ruhmanga-image = { path = "../image" }
+ruhmanga-inference = { path = "../inference", default-features = false }
+ruhmanga-models = { path = "../models" }
+ruhmanga-ocr = { path = "../ocr", default-features = false }
+ruhmanga-pipeline = { path = "../pipeline" }
+ruhmanga-resources = { path = "../resources" }
+ruhmanga-segmentation = { path = "../segmentation", default-features = false }
+ruhmanga-translation = { path = "../translation" }
+ruhmanga-typesetting = { path = "../typesetting" }
+ruhmanga-worker-protocol = { path = "../worker-protocol" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

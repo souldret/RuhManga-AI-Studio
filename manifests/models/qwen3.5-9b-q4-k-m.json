@@ -1,0 +1,64 @@
+{
+  "schema_version": 1,
+  "model_id": "qwen3.5-9b-q4-k-m",
+  "display_name": "Qwen 3.5 9B (Q4_K_M GGUF via Unsloth, General Context/Editing Model)",
+  "model_kind": "translation",
+  "architecture": "Qwen3.5 (9B hybrid Gated Delta Network LM)",
+  "version": "3.5",
+  "revision": "3885219b6810b007914f3a7950a8d1b469d598a5",
+  "source_repository": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF",
+  "source_url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf",
+  "license": "Apache-2.0",
+  "model_format": "gguf",
+  "precision": "quantized",
+  "file_size_bytes": 5680522464,
+  "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8",
+  "files": [
+    {
+      "filename": "Qwen3.5-9B-Q4_K_M.gguf",
+      "role": "primary_model",
+      "source_url": "https://huggingface.co/unsloth/Qwen3.5-9B-GGUF/resolve/3885219b6810b007914f3a7950a8d1b469d598a5/Qwen3.5-9B-Q4_K_M.gguf",
+      "file_size_bytes": 5680522464,
+      "sha256": "03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8"
+    }
+  ],
+  "input_metadata": [],
+  "output_metadata": [],
+  "preprocessing": null,
+  "postprocessing": null,
+  "class_mapping": [],
+  "supported_devices": [
+    "cpu",
+    "cuda"
+  ],
+  "onnx_opset": null,
+  "contract_verified": false,
+  "supported_languages": [
+    "japanese",
+    "korean",
+    "chinese_simplified",
+    "chinese_traditional",
+    "english",
+    "turkish"
+  ],
+  "known_limitations": [
+    "Community GGUF conversion (unsloth/Qwen3.5-9B-GGUF) of official Qwen/Qwen3.5-9B (Apache-2.0).",
+    "Must run with non-thinking mode (enable_thinking=false) and defensive <think> tag stripping so reasoning tokens never leak into translated_text.",
+    "Requires ~6.5-8.0 GiB free RAM or VRAM with KV cache."
+  ],
+  "llm_metadata": {
+    "parameter_count": "9B",
+    "quantization": "Q4_K_M",
+    "native_context_length": 32768,
+    "min_llama_cpp_release": "b13721",
+    "chat_template": "qwen3_chatml_non_thinking",
+    "model_family": "qwen",
+    "recommended_generation": {
+      "temperature": 0.4,
+      "top_p": 0.8,
+      "top_k": 20,
+      "repetition_penalty": 1.05,
+      "max_tokens": 2048
+    }
+  }
+}

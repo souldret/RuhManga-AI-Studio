@@ -1,0 +1,32 @@
+[package]
+name = "ruhmanga-vision-worker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Isolated native ONNX Runtime vision worker process for RuhManga AI Studio (Detection, Segmentation, OCR, LaMa Inpainting)."
+
+[[bin]]
+name = "ruhmanga-vision-worker"
+path = "src/main.rs"
+
+[dependencies]
+ruhmanga-cleaner = { path = "../cleaner" }
+ruhmanga-core = { path = "../core" }
+ruhmanga-detection = { path = "../detection" }
+ruhmanga-image = { path = "../image" }
+ruhmanga-inference = { path = "../inference" }
+ruhmanga-models = { path = "../models" }
+ruhmanga-ocr = { path = "../ocr" }
+ruhmanga-resources = { path = "../resources" }
+ruhmanga-segmentation = { path = "../segmentation" }
+ruhmanga-worker-protocol = { path = "../worker-protocol" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true }
+
+[lints]
+workspace = true

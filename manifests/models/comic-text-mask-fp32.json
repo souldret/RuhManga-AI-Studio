@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "model_id": "comic-text-mask-fp32",
+  "display_name": "Comic Text Mask (UNet-ResNet18 FP32, DeWoke ONNX)",
+  "model_kind": "segmentation",
+  "architecture": "UNet (ResNet-18 encoder, ~14.3M params)",
+  "version": "1.0.0",
+  "revision": "5ca918781da8ebfecacb4fa6f515138c898d7f94",
+  "source_repository": "https://huggingface.co/DeWoke/comic-text-mask-onnx",
+  "source_url": "https://huggingface.co/DeWoke/comic-text-mask-onnx/resolve/5ca918781da8ebfecacb4fa6f515138c898d7f94/model.onnx",
+  "license": "MIT",
+  "model_format": "onnx",
+  "precision": "fp32",
+  "file_size_bytes": 57312337,
+  "sha256": "39bc654215441407f2df02177af0143c176af338770ae0da6cd9fad3197dc853",
+  "files": [
+    {
+      "filename": "model.onnx",
+      "role": "primary_model",
+      "source_url": "https://huggingface.co/DeWoke/comic-text-mask-onnx/resolve/5ca918781da8ebfecacb4fa6f515138c898d7f94/model.onnx",
+      "file_size_bytes": 57312337,
+      "sha256": "39bc654215441407f2df02177af0143c176af338770ae0da6cd9fad3197dc853"
+    },
+    {
+      "filename": "tm_meta.json",
+      "role": "config",
+      "source_url": "https://huggingface.co/DeWoke/comic-text-mask-onnx/resolve/5ca918781da8ebfecacb4fa6f515138c898d7f94/tm_meta.json",
+      "file_size_bytes": 444,
+      "sha256": "7f440cabdbee5f7e08cc83ff3cbe495bac90c8748a3ad684324390c20d5c60ac"
+    }
+  ],
+  "input_metadata": [
+    {
+      "name": "image",
+      "dtype": "uint8",
+      "shape": ["1", "3", "384", "384"],
+      "description": "Raw UInt8 RGB crop letterboxed at top-left (left=0, top=0) with 0 zero-padding, NCHW. Normalization is baked into the ONNX graph."
+    }
+  ],
+  "output_metadata": [
+    {
+      "name": "prob",
+      "dtype": "float32",
+      "shape": ["1", "1", "384", "384"],
+      "description": "Per-pixel text probability in [0.0, 1.0]. Sigmoid is baked into the ONNX graph."
+    }
+  ],
+  "preprocessing": {
+    "resize_mode": "letterbox_top_left",
+    "target_width": 384,
+    "target_height": 384,
+    "interpolation": "bilinear",
+    "channel_order": "rgb",
+    "layout": "nchw",
+    "normalization": "embedded_in_graph",
+    "auxiliary_inputs": []
+  },
+  "postprocessing": {
+    "box_format": null,
+    "coordinate_space": "crop_letterbox_top_left",
+    "default_confidence_threshold": 0.5,
+    "max_queries": null,
+    "notes": "Upstream TareHimself/comic-text-mask exported by DeWoke (opset 17, MIT). Strict threshold prob > 0.5; strip right/bottom letterbox padding and resize back to crop dimensions. Produces filled text regions."
+  },
+  "class_mapping": [],
+  "supported_devices": ["cpu", "cuda"],
+  "onnx_opset": 17,
+  "contract_verified": true,
+  "known_limitations": [
+    "Predicts filled text regions rather than per-stroke glyph outlines; risky over complex artwork/SFX without conservative review policy.",
+    "Batch size is fixed to 1 ([1, 3, 384, 384]).",
+    "Extreme aspect ratio crops lose fine detail at 384x384 unless split into overlapping sub-crops.",
+    "CUDA execution requires cuDNN 9 (cudnn64_9.dll) for Conv layers."
+  ]
+}

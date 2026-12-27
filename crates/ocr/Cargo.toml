@@ -1,0 +1,32 @@
+[package]
+name = "ruhmanga-ocr"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Multilingual local OCR engine (Japanese Manga OCR encoder-decoder + Korean/Chinese/English PP-OCRv5 CTC), text line extraction, language routing, and OCR quality control for RuhManga AI Studio."
+
+[features]
+default = ["cuda"]
+cuda = ["ruhmanga-inference/cuda"]
+
+[dependencies]
+ruhmanga-core = { path = "../core" }
+ruhmanga-detection = { path = "../detection", default-features = false }
+ruhmanga-image = { path = "../image" }
+ruhmanga-inference = { path = "../inference", default-features = false }
+ruhmanga-models = { path = "../models" }
+ruhmanga-segmentation = { path = "../segmentation", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+sysinfo.workspace = true
+
+[lints]
+workspace = true

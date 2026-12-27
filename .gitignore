@@ -1,0 +1,94 @@
+# Rust / Cargo build outputs
+/target/
+**/*.rs.bk
+*.pdb
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Operating system artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Secrets and local environment configuration
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+secrets/
+
+# Local AI model weights and runtime caches (never commit large binaries)
+/models/
+/weights/
+/runtime/
+*.dll
+*.so
+*.dylib
+*.onnx
+!crates/inference/tests/fixtures/*.onnx
+*.onnx_data
+*.gguf
+*.ggml
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.ckpt
+*.engine
+*.trt
+
+# Local user data, personal manga/manhwa images, databases, and caches
+data/
+cache/
+jobs/
+workspace/
+projects/
+output/
+outputs/
+tmp/
+temp/
+*.sqlite
+*.sqlite3
+*.db
+*.db-shm
+*.db-wal
+*.zip
+*.cbz
+*.cbr
+*.7z
+*.rar
+*.png
+!apps/desktop/src-tauri/icons/*.png
+*.jpg
+*.jpeg
+*.webp
+*.bmp
+*.tiff
+*.psd
+
+# Frontend / Tauri desktop build artifacts (keep package-lock.json tracked)
+node_modules/
+apps/desktop/dist/
+apps/desktop/.vite/
+apps/desktop/coverage/
+apps/desktop/src-tauri/gen/
+
+# Logs and crash dumps
+*.log
+*.dmp
+logs/
+
+# Local SQLite database, WAL/SHM files, and backups (Task 014)
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db-wal
+*.db-shm
+database/
+backups/

@@ -1,0 +1,26 @@
+[package]
+name = "ruhmanga-memory"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Persistent series memory, character database, intelligent glossary, translation memory, spoiler-aware context retrieval, and consistency validation for RuhManga AI Studio."
+
+[dependencies]
+ruhmanga-storage = { path = "../storage" }
+ruhmanga-translation = { path = "../translation" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+unicode-normalization.workspace = true
+unicode-segmentation.workspace = true
+
+[dev-dependencies]
+ruhmanga-models = { path = "../models" }
+
+[lints]
+workspace = true

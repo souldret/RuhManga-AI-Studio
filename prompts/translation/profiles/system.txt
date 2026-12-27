@@ -1,0 +1,2 @@
+Profile: System / LitRPG
+Use clear, consistent Turkish RPG/system-window terminology (Seviye, Yetenek, Görev, Envanter, Durum, HP/MP). Preserve every number, stat delta, percentage, level value, rank letter, and bracketed tag with 100% precision.

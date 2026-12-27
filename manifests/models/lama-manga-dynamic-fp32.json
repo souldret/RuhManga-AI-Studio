@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "model_id": "lama-manga-dynamic-fp32",
+  "display_name": "LaMa Manga Dynamic ONNX (FP32)",
+  "model_kind": "inpainting",
+  "architecture": "LaMa (Fast Fourier Convolution manga fine-tuned inpainting, dynamic spatial axes)",
+  "version": "1.0.0",
+  "revision": "ee4ed4a8447b6730fc41d34f90876b6c48af925a",
+  "source_repository": "https://huggingface.co/ogkalu/lama-manga-onnx-dynamic",
+  "source_url": "https://huggingface.co/ogkalu/lama-manga-onnx-dynamic/resolve/ee4ed4a8447b6730fc41d34f90876b6c48af925a/lama-manga-dynamic.onnx",
+  "license": "Apache-2.0",
+  "model_format": "onnx",
+  "precision": "fp32",
+  "file_size_bytes": 206291843,
+  "sha256": "de31ffa5ba26916b8ea35319f6c12151ff9654d4261bccf0583a69bb095315f9",
+  "files": [
+    {
+      "filename": "lama-manga-dynamic.onnx",
+      "role": "primary_model",
+      "source_url": "https://huggingface.co/ogkalu/lama-manga-onnx-dynamic/resolve/ee4ed4a8447b6730fc41d34f90876b6c48af925a/lama-manga-dynamic.onnx",
+      "file_size_bytes": 206291843,
+      "sha256": "de31ffa5ba26916b8ea35319f6c12151ff9654d4261bccf0583a69bb095315f9"
+    }
+  ],
+  "input_metadata": [
+    {
+      "name": "image",
+      "dtype": "float32",
+      "shape": ["batch", "3", "height", "width"],
+      "description": "RGB Float32 NCHW crop normalized to [0.0, 1.0], padded on bottom/right to a multiple of 8 using symmetric padding."
+    },
+    {
+      "name": "mask",
+      "dtype": "float32",
+      "shape": ["batch", "1", "height", "width"],
+      "description": "Single-channel binary Float32 NCHW mask (0.0 = preserve, 1.0 = inpaint), matching padded image dimensions."
+    }
+  ],
+  "output_metadata": [
+    {
+      "name": "inpainted",
+      "dtype": "float32",
+      "shape": ["batch", "3", "h", "w"],
+      "description": "Reconstructed RGB Float32 NCHW tensor in [0.0, 1.0]; crop back to original (H, W) and composite strictly inside effective mask."
+    }
+  ],
+  "preprocessing": {
+    "resize_mode": "dynamic_pad_to_modulo_8",
+    "target_width": null,
+    "target_height": null,
+    "interpolation": null,
+    "channel_order": "RGB",
+    "layout": "NCHW",
+    "normalization": "image: pixel / 255.0 -> [0.0, 1.0]; mask: binary (v > 0 ? 1.0 : 0.0) where 0.0=preserve, 1.0=inpaint",
+    "auxiliary_inputs": ["mask"]
+  },
+  "postprocessing": {
+    "box_format": null,
+    "coordinate_space": "crop_pixel_exact_unpadded",
+    "default_confidence_threshold": null,
+    "max_queries": null,
+    "notes": "Clamp output to [0.0, 1.0] (or detect 0..255 if alternate export), convert to RGB8, strip right/bottom modulo-8 padding, and composite strictly inside effective binary mask (0 outside-mask pixel edits)."
+  },
+  "class_mapping": [],
+  "supported_devices": ["cpu", "cuda"],
+  "onnx_opset": 18,
+  "contract_verified": true,
+  "supported_languages": [],
+  "known_limitations": [
+    "Derived from dreMaz/AnimeMangaInpainting (fine-tuned LaMa); reconstructed artwork is plausible synthesis, not exact restoration of unseen drawing strokes.",
+    "Fourier convolution / FFC blocks require spatial dimensions padded to a multiple of 8 and should stay bounded (e.g. <= 1024x1024 per crop/tile) to control RAM/VRAM.",
+    "CUDA Execution Provider requires cuDNN 9 (cudnn64_9.dll) alongside ONNX Runtime 1.31 GPU; CPU EP is always supported offline.",
+    "Model output may alter unmasked pixels slightly; downstream compositing MUST enforce bit-exact original pixel preservation wherever effective_mask == 0."
+  ]
+}

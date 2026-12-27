@@ -1,0 +1,84 @@
+{
+  "schema_version": 1,
+  "model_id": "comic-text-bubble-rtdetr-int8",
+  "display_name": "Comic Text & Speech Bubble Detector (RT-DETR-v2 INT8)",
+  "model_kind": "detection",
+  "architecture": "RT-DETR-v2 (INT8 quantized)",
+  "version": "1.0.0",
+  "revision": "16e8a622f91fabc6b5b65c96d32d1183f8843546",
+  "source_repository": "https://huggingface.co/ogkalu/comic-text-and-bubble-detector",
+  "source_url": "https://huggingface.co/ogkalu/comic-text-and-bubble-detector/resolve/16e8a622f91fabc6b5b65c96d32d1183f8843546/detector_int8.onnx",
+  "license": "Apache-2.0",
+  "model_format": "onnx",
+  "precision": "int8",
+  "file_size_bytes": 43838857,
+  "sha256": "b5022ad46416b6fe4f88b0cc082cfd2ff5b1cfc624088c2f19879485493f5913",
+  "files": [
+    {
+      "filename": "detector_int8.onnx",
+      "role": "primary_model",
+      "source_url": "https://huggingface.co/ogkalu/comic-text-and-bubble-detector/resolve/16e8a622f91fabc6b5b65c96d32d1183f8843546/detector_int8.onnx",
+      "file_size_bytes": 43838857,
+      "sha256": "b5022ad46416b6fe4f88b0cc082cfd2ff5b1cfc624088c2f19879485493f5913"
+    }
+  ],
+  "input_metadata": [
+    {
+      "name": "images",
+      "dtype": "float32",
+      "shape": ["N", "3", "H", "W"],
+      "description": "RGB image resized directly to 640x640 (bilinear, no letterbox), scaled to [0.0, 1.0], NCHW"
+    },
+    {
+      "name": "orig_target_sizes",
+      "dtype": "int64",
+      "shape": ["N", "2"],
+      "description": "Original input dimensions in verified [width, height] order"
+    }
+  ],
+  "output_metadata": [
+    {
+      "name": "labels",
+      "dtype": "int64",
+      "shape": ["N", "300"],
+      "description": "Predicted class IDs (0=bubble, 1=text_bubble, 2=text_free)"
+    },
+    {
+      "name": "boxes",
+      "dtype": "float32",
+      "shape": ["N", "300", "4"],
+      "description": "Predicted bounding boxes in xyxy pixel coordinates scaled to orig_target_sizes"
+    },
+    {
+      "name": "scores",
+      "dtype": "float32",
+      "shape": ["N", "300"],
+      "description": "Confidence scores already in [0.0, 1.0]"
+    }
+  ],
+  "preprocessing": {
+    "resize_mode": "exact",
+    "target_width": 640,
+    "target_height": 640,
+    "interpolation": "bilinear",
+    "channel_order": "rgb",
+    "layout": "nchw",
+    "normalization": "scale_01",
+    "auxiliary_inputs": ["orig_target_sizes"]
+  },
+  "postprocessing": {
+    "box_format": "xyxy",
+    "coordinate_space": "orig_target_sizes",
+    "default_confidence_threshold": 0.3,
+    "max_queries": 300,
+    "notes": "Empirically verified on non-square 800x1200 image: [width, height] order matches FP32; producer=onnx.quantize; slower than FP32 on Zen 3 AVX2 CPU without AVX-512 VNNI."
+  },
+  "class_mapping": [
+    { "class_id": 0, "label": "bubble" },
+    { "class_id": 1, "label": "text_bubble" },
+    { "class_id": 2, "label": "text_free" }
+  ],
+  "supported_devices": ["cpu"],
+  "onnx_opset": null,
+  "contract_verified": true
+}

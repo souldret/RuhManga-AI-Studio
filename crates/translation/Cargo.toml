@@ -1,0 +1,25 @@
+[package]
+name = "ruhmanga-translation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Local GGUF / llama.cpp AI translation engine, context-aware Turkish fansub translation, glossary management, quality control, and caching for RuhManga AI Studio."
+
+[dependencies]
+directories.workspace = true
+ruhmanga-core = { path = "../core" }
+ruhmanga-models = { path = "../models" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sysinfo.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+unicode-normalization.workspace = true
+ureq.workspace = true
+
+[lints]
+workspace = true

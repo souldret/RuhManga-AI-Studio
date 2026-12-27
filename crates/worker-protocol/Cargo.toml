@@ -1,0 +1,22 @@
+[package]
+name = "ruhmanga-worker-protocol"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Versioned, bounded length-prefixed IPC protocol between RuhManga parent supervisor and isolated vision worker."
+
+[features]
+default = []
+# Strictly test-only fault injection operations; NEVER enabled in production builds.
+fault-injection = []
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+
+[lints]
+workspace = true

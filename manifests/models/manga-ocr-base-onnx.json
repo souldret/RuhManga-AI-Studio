@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "model_id": "manga-ocr-base-onnx",
+  "display_name": "Manga OCR Base (ViT Encoder-Decoder FP32, Japanese)",
+  "model_kind": "ocr",
+  "architecture": "VisionEncoderDecoder (ViT encoder + BERT autoregressive decoder)",
+  "version": "1.0.0",
+  "revision": "24b12778d85800835e2ca409236de281b8ab7b9f",
+  "source_repository": "https://huggingface.co/mayocream/manga-ocr-onnx",
+  "source_url": "https://huggingface.co/mayocream/manga-ocr-onnx/resolve/24b12778d85800835e2ca409236de281b8ab7b9f/encoder_model.onnx",
+  "license": "Apache-2.0",
+  "model_format": "onnx",
+  "precision": "fp32",
+  "file_size_bytes": 343454249,
+  "sha256": "15fa8155fe9bc1a7d25d9bb353debaa4def033d0174e907dbd2dd6d995def85f",
+  "files": [
+    {
+      "filename": "encoder_model.onnx",
+      "role": "primary_model",
+      "source_url": "https://huggingface.co/mayocream/manga-ocr-onnx/resolve/24b12778d85800835e2ca409236de281b8ab7b9f/encoder_model.onnx",
+      "file_size_bytes": 343454249,
+      "sha256": "15fa8155fe9bc1a7d25d9bb353debaa4def033d0174e907dbd2dd6d995def85f"
+    },
+    {
+      "filename": "decoder_model.onnx",
+      "role": "decoder_model",
+      "source_url": "https://huggingface.co/mayocream/manga-ocr-onnx/resolve/24b12778d85800835e2ca409236de281b8ab7b9f/decoder_model.onnx",
+      "file_size_bytes": 117480262,
+      "sha256": "ef7765261e9d1cdc34d89356986c2bbc2a082897f753a89605ae80fdfa61f5e8"
+    },
+    {
+      "filename": "vocab.txt",
+      "role": "vocabulary",
+      "source_url": "https://huggingface.co/mayocream/manga-ocr-onnx/resolve/24b12778d85800835e2ca409236de281b8ab7b9f/vocab.txt",
+      "file_size_bytes": 30216,
+      "sha256": "5cb5c5586d98a2f331d9f8828e4586479b0611bfba5d8c3b6dadffc84d6a36a3"
+    },
+    {
+      "filename": "generation_config.json",
+      "role": "config",
+      "source_url": "https://huggingface.co/mayocream/manga-ocr-onnx/resolve/24b12778d85800835e2ca409236de281b8ab7b9f/generation_config.json",
+      "file_size_bytes": 273,
+      "sha256": "012bcb0da9625702d55556b6ed20b1da39de5eba707c5c9ee1575336cfc2a804"
+    },
+    {
+      "filename": "preprocessor_config.json",
+      "role": "config",
+      "source_url": "https://huggingface.co/mayocream/manga-ocr-onnx/resolve/24b12778d85800835e2ca409236de281b8ab7b9f/preprocessor_config.json",
+      "file_size_bytes": 376,
+      "sha256": "ee6588147df4bcd5ca13110900697f7b43b64f07da18a4427fa0d88eae857326"
+    }
+  ],
+  "input_metadata": [
+    {
+      "name": "pixel_values",
+      "dtype": "float32",
+      "shape": ["batch", "3", "224", "224"],
+      "description": "Grayscale-to-RGB crop resized to 224x224 (bilinear), rescaled 1/255, normalized mean=[0.5,0.5,0.5] std=[0.5,0.5,0.5] -> [-1.0, 1.0], NCHW."
+    }
+  ],
+  "output_metadata": [
+    {
+      "name": "logits",
+      "dtype": "float32",
+      "shape": ["batch", "seq_len", "6144"],
+      "description": "Autoregressive decoder token logits over 6144-entry Japanese character vocabulary (start=2 [CLS], eos=3 [SEP], pad=0 [PAD], unk=1 [UNK])."
+    }
+  ],
+  "preprocessing": {
+    "resize_mode": "exact",
+    "target_width": 224,
+    "target_height": 224,
+    "interpolation": "bilinear",
+    "channel_order": "rgb",
+    "layout": "nchw",
+    "normalization": "mean_0.5_std_0.5",
+    "auxiliary_inputs": ["encoder_hidden_states", "input_ids"]
+  },
+  "postprocessing": {
+    "box_format": null,
+    "coordinate_space": "region_crop",
+    "default_confidence_threshold": null,
+    "max_queries": 300,
+    "notes": "Autoregressive encoder-decoder (start_id=2, eos_id=3, pad_id=0, unk_id=1, vocab=6144). Reads vertical and horizontal Japanese manga text directly without rotation."
+  },
+  "class_mapping": [],
+  "supported_devices": ["cpu", "cuda"],
+  "onnx_opset": null,
+  "contract_verified": true,
+  "supported_languages": ["japanese"],
+  "known_limitations": [
+    "Autoregressive decoder can hallucinate text on blank/non-text crops if detection/segmentation guards are bypassed.",
+    "Export includes encoder_model.onnx + decoder_model.onnx without KV cache; long sequences scale quadratically in decoder length.",
+    "Does not emit per-line bounding boxes; outputs whole-block Japanese text."
+  ]
+}

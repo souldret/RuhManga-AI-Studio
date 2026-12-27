@@ -1,0 +1,10 @@
+	ruhmanga-fixture-gen0.1.0(2KDeterministic smoke-test ONNX model: Y = X + X (float32, dynamic shape [N]):N
+
+X
+XYadd_self"Addadd_self_graphZ
+X
+	
+Nb
+Y
+	
+NB

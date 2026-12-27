@@ -1,0 +1,21 @@
+[package]
+name = "ruhmanga-image"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Runtime-independent image processing, spatial coordinate transforms, memory limits, smart tiling, masking, and AI tensor preprocessing for RuhManga AI Studio."
+
+[dependencies]
+image.workspace = true
+imageproc.workspace = true
+ruhmanga-core = { path = "../core" }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true

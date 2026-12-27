@@ -1,0 +1,6 @@
+Reference the following translations:
+{terminology_lines}
+
+{optional_background_block}Translate the following text into {target_language}. Note that you must ONLY output the translated result without any additional explanation:
+
+{source_text}

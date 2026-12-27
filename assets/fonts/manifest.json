@@ -1,0 +1,141 @@
+{
+  "schema_version": 1,
+  "description": "Bundled SIL Open Font License 1.1 Turkish-verified starter manga typesetting font pack for RuhManga AI Studio.",
+  "fonts": [
+    {
+      "font_id": "balsamiq-sans-regular",
+      "family": "Balsamiq Sans",
+      "variant": "regular",
+      "weight": 400,
+      "style": "normal",
+      "roles": [
+        "dialogue"
+      ],
+      "filename": "BalsamiqSans-Regular.ttf",
+      "license": "OFL-1.1",
+      "license_file": "OFL-balsamiqsans.txt",
+      "source_repository": "https://github.com/google/fonts",
+      "revision": "d50d12f162efc7bde4ce60f64b03949c56c9f317",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/balsamiqsans/BalsamiqSans-Regular.ttf",
+      "file_size_bytes": 407528,
+      "sha256": "fcc9c00a9ad6e78673fa84653745569097241d99b5d1387a23f395858ed46b7e",
+      "turkish_coverage_verified": true
+    },
+    {
+      "font_id": "balsamiq-sans-bold",
+      "family": "Balsamiq Sans",
+      "variant": "bold",
+      "weight": 700,
+      "style": "normal",
+      "roles": [
+        "shout"
+      ],
+      "filename": "BalsamiqSans-Bold.ttf",
+      "license": "OFL-1.1",
+      "license_file": "OFL-balsamiqsans.txt",
+      "source_repository": "https://github.com/google/fonts",
+      "revision": "d50d12f162efc7bde4ce60f64b03949c56c9f317",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/balsamiqsans/BalsamiqSans-Bold.ttf",
+      "file_size_bytes": 369860,
+      "sha256": "a3302bd8424e6a37704eb5e20d5c5a3a2fd80feaf57e48a19d261f8e0c583621",
+      "turkish_coverage_verified": true
+    },
+    {
+      "font_id": "balsamiq-sans-italic",
+      "family": "Balsamiq Sans",
+      "variant": "italic",
+      "weight": 400,
+      "style": "italic",
+      "roles": [
+        "thought",
+        "whisper"
+      ],
+      "filename": "BalsamiqSans-Italic.ttf",
+      "license": "OFL-1.1",
+      "license_file": "OFL-balsamiqsans.txt",
+      "source_repository": "https://github.com/google/fonts",
+      "revision": "d50d12f162efc7bde4ce60f64b03949c56c9f317",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/balsamiqsans/BalsamiqSans-Italic.ttf",
+      "file_size_bytes": 379924,
+      "sha256": "0a287472035409f556acd66c1c926047ee9829a62f88b0fa273591332a8606df",
+      "turkish_coverage_verified": true
+    },
+    {
+      "font_id": "balsamiq-sans-bold-italic",
+      "family": "Balsamiq Sans",
+      "variant": "bold_italic",
+      "weight": 700,
+      "style": "italic",
+      "roles": [
+        "shout"
+      ],
+      "filename": "BalsamiqSans-BoldItalic.ttf",
+      "license": "OFL-1.1",
+      "license_file": "OFL-balsamiqsans.txt",
+      "source_repository": "https://github.com/google/fonts",
+      "revision": "d50d12f162efc7bde4ce60f64b03949c56c9f317",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/balsamiqsans/BalsamiqSans-BoldItalic.ttf",
+      "file_size_bytes": 351304,
+      "sha256": "4999588a66defbf39e718b3edb0b965b932157bd8d1321130de06bec0cdccc75",
+      "turkish_coverage_verified": true
+    },
+    {
+      "font_id": "patrick-hand-regular",
+      "family": "Patrick Hand",
+      "variant": "regular",
+      "weight": 400,
+      "style": "normal",
+      "roles": [
+        "narration"
+      ],
+      "filename": "PatrickHand-Regular.ttf",
+      "license": "OFL-1.1",
+      "license_file": "OFL-patrickhand.txt",
+      "source_repository": "https://github.com/google/fonts",
+      "revision": "d50d12f162efc7bde4ce60f64b03949c56c9f317",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/patrickhand/PatrickHand-Regular.ttf",
+      "file_size_bytes": 214772,
+      "sha256": "0f173b3e6cb6d1af25babf7f0057c5ac4ee11f9992b0469bb817e967ef4ad0fc",
+      "turkish_coverage_verified": true
+    },
+    {
+      "font_id": "bangers-regular",
+      "family": "Bangers",
+      "variant": "regular",
+      "weight": 400,
+      "style": "normal",
+      "roles": [
+        "effect"
+      ],
+      "filename": "Bangers-Regular.ttf",
+      "license": "OFL-1.1",
+      "license_file": "OFL-bangers.txt",
+      "source_repository": "https://github.com/google/fonts",
+      "revision": "d50d12f162efc7bde4ce60f64b03949c56c9f317",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/bangers/Bangers-Regular.ttf",
+      "file_size_bytes": 93148,
+      "sha256": "4160a7311de9342674cce9160cde9fcbb30f48190397d86ff1b70b455af65824",
+      "turkish_coverage_verified": true
+    },
+    {
+      "font_id": "roboto-condensed",
+      "family": "Roboto Condensed",
+      "variant": "variable",
+      "weight": 400,
+      "style": "normal",
+      "roles": [
+        "system",
+        "fallback"
+      ],
+      "filename": "RobotoCondensed[wght].ttf",
+      "license": "OFL-1.1",
+      "license_file": "OFL-robotocondensed.txt",
+      "source_repository": "https://github.com/google/fonts",
+      "revision": "d50d12f162efc7bde4ce60f64b03949c56c9f317",
+      "source_url": "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/robotocondensed/RobotoCondensed%5Bwght%5D.ttf",
+      "file_size_bytes": 371616,
+      "sha256": "dace262afcee68a5276f200d8026c57221735c0118ab5fda8c2c0d3dc409a8d0",
+      "turkish_coverage_verified": true
+    }
+  ]
+}

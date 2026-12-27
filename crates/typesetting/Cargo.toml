@@ -1,0 +1,30 @@
+[package]
+name = "ruhmanga-typesetting"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Professional pure-Rust Turkish manga/manhwa typesetting engine, shape-aware layout, font management, and transactional non-destructive rendering for RuhManga AI Studio."
+
+# Strictly decoupled from ONNX Runtime, CUDA, and llama.cpp!
+[dependencies]
+cosmic-text.workspace = true
+directories.workspace = true
+ruhmanga-core = { path = "../core" }
+ruhmanga-image = { path = "../image" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tiny-skia.workspace = true
+tracing.workspace = true
+unicode-normalization.workspace = true
+unicode-segmentation.workspace = true
+
+[dev-dependencies]
+sysinfo.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "model_id": "manga-ocr-2025-onnx",
+  "display_name": "Manga OCR 2025 (Compact ViT Encoder-Decoder FP32, Japanese)",
+  "model_kind": "ocr",
+  "architecture": "VisionEncoderDecoder (Compact ViT encoder + BERT autoregressive decoder)",
+  "version": "2025.1",
+  "revision": "e8b27bbd3f424fe3877e0bda704d6a920e4f0a33",
+  "source_repository": "https://huggingface.co/l0wgear/manga-ocr-2025-onnx",
+  "source_url": "https://huggingface.co/l0wgear/manga-ocr-2025-onnx/resolve/e8b27bbd3f424fe3877e0bda704d6a920e4f0a33/encoder_model.onnx",
+  "license": "Unspecified on HF card (derived from kha-white/manga-ocr Apache-2.0 \u2014 verify before commercial redistribution)",
+  "model_format": "onnx",
+  "precision": "fp32",
+  "file_size_bytes": 22356885,
+  "sha256": "f87668ae0f62d6f032dac6b213e8c0fea84cd15895ac8cab624cc9a2f49d4a27",
+  "files": [
+    {
+      "filename": "encoder_model.onnx",
+      "role": "primary_model",
+      "source_url": "https://huggingface.co/l0wgear/manga-ocr-2025-onnx/resolve/e8b27bbd3f424fe3877e0bda704d6a920e4f0a33/encoder_model.onnx",
+      "file_size_bytes": 22356885,
+      "sha256": "f87668ae0f62d6f032dac6b213e8c0fea84cd15895ac8cab624cc9a2f49d4a27"
+    },
+    {
+      "filename": "decoder_model.onnx",
+      "role": "decoder_model",
+      "source_url": "https://huggingface.co/l0wgear/manga-ocr-2025-onnx/resolve/e8b27bbd3f424fe3877e0bda704d6a920e4f0a33/decoder_model.onnx",
+      "file_size_bytes": 118053454,
+      "sha256": "6b1fb216d542c4b2a4fa5b9d7ae3522081eb85fb959d2cecd28055af956a8a5e"
+    },
+    {
+      "filename": "vocab.txt",
+      "role": "vocabulary",
+      "source_url": "https://huggingface.co/l0wgear/manga-ocr-2025-onnx/resolve/e8b27bbd3f424fe3877e0bda704d6a920e4f0a33/vocab.txt",
+      "file_size_bytes": 24072,
+      "sha256": "344fbb6b8bf18c57839e924e2c9365434697e0227fac00b88bb4899b78aa594d"
+    },
+    {
+      "filename": "generation_config.json",
+      "role": "config",
+      "source_url": "https://huggingface.co/l0wgear/manga-ocr-2025-onnx/resolve/e8b27bbd3f424fe3877e0bda704d6a920e4f0a33/generation_config.json",
+      "file_size_bytes": 231,
+      "sha256": "394166c379c675a6b044ee391bfdf7acbb58b7de68541e66e50607cf56576979"
+    },
+    {
+      "filename": "preprocessor_config.json",
+      "role": "config",
+      "source_url": "https://huggingface.co/l0wgear/manga-ocr-2025-onnx/resolve/e8b27bbd3f424fe3877e0bda704d6a920e4f0a33/preprocessor_config.json",
+      "file_size_bytes": 351,
+      "sha256": "445c77049d082004aa07593344d5e1f521f1198228bf586196f70ce7ae021414"
+    }
+  ],
+  "input_metadata": [
+    {
+      "name": "pixel_values",
+      "dtype": "float32",
+      "shape": [
+        "batch",
+        "3",
+        "224",
+        "224"
+      ],
+      "description": "Grayscale-to-RGB crop resized to 224x224, normalized mean=0.5 std=0.5, NCHW."
+    }
+  ],
+  "output_metadata": [
+    {
+      "name": "logits",
+      "dtype": "float32",
+      "shape": [
+        "batch",
+        "seq_len",
+        "6144"
+      ],
+      "description": "Autoregressive decoder logits (start=2, eos=3, pad=0, encoder_hidden_states=[B,197,192])."
+    }
+  ],
+  "preprocessing": {
+    "resize_mode": "exact",
+    "target_width": 224,
+    "target_height": 224,
+    "interpolation": "bilinear",
+    "channel_order": "rgb",
+    "layout": "nchw",
+    "normalization": "mean_0.5_std_0.5",
+    "auxiliary_inputs": [
+      "encoder_hidden_states",
+      "input_ids"
+    ]
+  },
+  "postprocessing": {
+    "box_format": null,
+    "coordinate_space": "region_crop",
+    "default_confidence_threshold": null,
+    "max_queries": 300,
+    "notes": "Experimental compact Manga OCR 2025 variant (~21.3 MiB encoder vs 327.5 MiB base)."
+  },
+  "class_mapping": [],
+  "supported_devices": [
+    "cpu",
+    "cuda"
+  ],
+  "onnx_opset": null,
+  "contract_verified": true,
+  "supported_languages": [
+    "japanese"
+  ],
+  "known_limitations": [
+    "License metadata is omitted on Hugging Face card; verify before redistribution.",
+    "Experimental alternative until accuracy is compared against manga-ocr-base-onnx."
+  ]
+}

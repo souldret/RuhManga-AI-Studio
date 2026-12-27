@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "model_id": "hy-mt3-1.8b-q4-k-m",
+  "display_name": "Tencent Hy-MT3 1.8B (Q4_K_M GGUF, Fast Local Translation)",
+  "model_kind": "translation",
+  "architecture": "Hy-MT3 (1.8B dense causal translation LM)",
+  "version": "3.0",
+  "revision": "02969629feae5b30a9c084179517a5de188f8862",
+  "source_repository": "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF",
+  "source_url": "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862/Hy-MT3-1.8B-Q4_K_M.gguf",
+  "license": "Apache-2.0",
+  "model_format": "gguf",
+  "precision": "quantized",
+  "file_size_bytes": 1348432160,
+  "sha256": "bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942",
+  "files": [
+    {
+      "filename": "Hy-MT3-1.8B-Q4_K_M.gguf",
+      "role": "primary_model",
+      "source_url": "https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862/Hy-MT3-1.8B-Q4_K_M.gguf",
+      "file_size_bytes": 1348432160,
+      "sha256": "bae6e591103654ff43ef0de7d1492f6e6df1f955505f6bb2cc52e86fc399a942"
+    }
+  ],
+  "input_metadata": [],
+  "output_metadata": [],
+  "preprocessing": null,
+  "postprocessing": null,
+  "class_mapping": [],
+  "supported_devices": [
+    "cpu",
+    "cuda"
+  ],
+  "onnx_opset": null,
+  "contract_verified": true,
+  "supported_languages": [
+    "japanese",
+    "korean",
+    "chinese_simplified",
+    "chinese_traditional",
+    "english",
+    "turkish"
+  ],
+  "known_limitations": [
+    "Specialized translation model; no default system prompt (all instructions belong in the user message).",
+    "1.8B capacity may show weaker nuance on complex multi-turn sarcasm or long literary monologues compared to 7B."
+  ],
+  "llm_metadata": {
+    "parameter_count": "1.8B",
+    "quantization": "Q4_K_M",
+    "native_context_length": 8192,
+    "min_llama_cpp_release": "b13721",
+    "chat_template": "embedded_gguf_no_system_prompt",
+    "model_family": "hy_mt3",
+    "recommended_generation": {
+      "temperature": 0.7,
+      "top_p": 0.6,
+      "top_k": 20,
+      "repetition_penalty": 1.05,
+      "max_tokens": 4096
+    }
+  }
+}

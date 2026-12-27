@@ -1,0 +1,40 @@
+[package]
+name = "ruhmanga-resources"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Hardware telemetry, dynamic resource budgets, GPU/CPU scheduler, model lifecycle, OOM recovery, and Windows Job Object supervision for RuhManga AI Studio."
+
+[dependencies]
+ruhmanga-core = { path = "../core" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sysinfo = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Threading",
+] }
+
+# Crate uses `#![deny(unsafe_code)]` with localized, audited `#[allow(unsafe_code)]`
+# strictly inside `src/win32_job.rs` for Win32 Job Objects and `K32GetProcessMemoryInfo`
+# per AGENTS.md Section 3.
+[lints.rust]
+unsafe_code = "deny"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"

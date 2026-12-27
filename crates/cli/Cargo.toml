@@ -1,0 +1,42 @@
+[package]
+name = "ruhmanga-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Command-line interface for RuhManga AI Studio."
+
+[[bin]]
+name = "ruhmanga"
+path = "src/main.rs"
+
+[features]
+default = ["cuda"]
+cuda = ["ruhmanga-inference/cuda", "ruhmanga-detection/cuda", "ruhmanga-segmentation/cuda", "ruhmanga-ocr/cuda", "ruhmanga-cleaner/cuda", "ruhmanga-pipeline/cuda"]
+
+[dependencies]
+clap.workspace = true
+ruhmanga-cleaner = { path = "../cleaner", default-features = false }
+ruhmanga-core = { path = "../core" }
+ruhmanga-detection = { path = "../detection", default-features = false }
+ruhmanga-image = { path = "../image" }
+ruhmanga-inference = { path = "../inference", default-features = false }
+ruhmanga-memory = { path = "../memory" }
+ruhmanga-models = { path = "../models" }
+ruhmanga-ocr = { path = "../ocr", default-features = false }
+ruhmanga-pipeline = { path = "../pipeline", default-features = false }
+ruhmanga-resources = { path = "../resources" }
+ruhmanga-segmentation = { path = "../segmentation", default-features = false }
+ruhmanga-storage = { path = "../storage" }
+ruhmanga-translation = { path = "../translation" }
+ruhmanga-typesetting = { path = "../typesetting" }
+ruhmanga-worker-protocol = { path = "../worker-protocol" }
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+[lints]
+workspace = true

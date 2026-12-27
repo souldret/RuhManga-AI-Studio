@@ -1,0 +1,59 @@
+{
+  "app": {
+    "title": "RuhManga AI Studio",
+    "subtitle": "Yerel Manga Çeviri Stüdyosu"
+  },
+  "nav": {
+    "overview": "Genel Bakış",
+    "studio": "Çeviri Stüdyosu",
+    "history": "İşlem Geçmişi",
+    "models": "Model Merkezi",
+    "fonts": "Font Kütüphanesi",
+    "performance": "Performans",
+    "settings": "Ayarlar",
+    "diagnostics": "Sorun Giderme"
+  },
+  "stages": {
+    "validate_input": "Girdi Doğrulama",
+    "detect": "Metin ve Balon Algılama",
+    "segment": "Piksel Maskeleme",
+    "recognize": "Çok Dilli OCR",
+    "translate": "Türkçe Çeviri",
+    "clean": "Akıllı Temizleme",
+    "typeset": "Türkçe Dizgi",
+    "validate_output": "Çıktı Bütünlük Kontrolü",
+    "finalize": "Son Çıktı Kaydı"
+  },
+  "jobStatus": {
+    "created": "Oluşturuldu",
+    "preflighting": "Ön Kontrol",
+    "queued": "Sırada",
+    "running": "Çalışıyor",
+    "pause_requested": "Duraklatılıyor",
+    "paused": "Duraklatıldı",
+    "cancel_requested": "İptal Ediliyor",
+    "cancelled": "İptal Edildi",
+    "interrupted": "Kesintiye Uğradı",
+    "completed": "Tamamlandı",
+    "completed_with_review": "Tamamlandı (İnceleme Önerilir)",
+    "partially_completed": "Kısmen Tamamlandı",
+    "failed": "Başarısız",
+    "blocked": "Engellendi"
+  },
+  "modelStatus": {
+    "not_installed": "Kurulu Değil",
+    "downloading": "İndiriliyor",
+    "installed": "Kurulu",
+    "verification_required": "Doğrulama Gerekli",
+    "verified": "Doğrulandı",
+    "corrupted": "Bozuk",
+    "incompatible": "Uyumsuz",
+    "unavailable": "Kullanılamıyor"
+  },
+  "memoryPressure": {
+    "normal": "Normal",
+    "elevated": "Yüksek",
+    "high": "Kritik Yakın",
+    "critical": "Kritik"
+  }
+}
