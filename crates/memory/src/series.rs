@@ -573,21 +573,29 @@ pub fn assign_job_to_page(
 
     let page_id = db.with_transaction(|tx| {
         // Idempotency check: if `job_id` is already linked, reuse its `page_id`!
-        let existing: Option<(String, String)> = tx
+        let existing: Option<(String, String, String)> = tx
             .query_row(
-                "SELECT page_id, series_id FROM project_job_links WHERE job_id = ?1",
+                "SELECT page_id, series_id, chapter_id FROM project_job_links WHERE job_id = ?1",
                 [&input.job_id],
-                |r| Ok((r.get(0)?, r.get(1)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
             )
             .optional()
             .map_err(StorageError::from_rusqlite)?;
 
-        if let Some((pid, linked_series)) = existing {
+        if let Some((pid, linked_series, linked_chapter)) = existing {
             if linked_series != input.series_id {
                 return Err(StorageError::ForeignKeyViolation {
                     detail: format!(
                         "job `{}` is already linked to another series `{linked_series}`",
                         input.job_id
+                    ),
+                });
+            }
+            if linked_chapter != input.chapter_id {
+                return Err(StorageError::ForeignKeyViolation {
+                    detail: format!(
+                        "job `{}` is already linked to chapter `{linked_chapter}`, refusing to relink to chapter `{}`",
+                        input.job_id, input.chapter_id
                     ),
                 });
             }

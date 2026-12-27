@@ -1,5 +1,6 @@
 //! Command-line entrypoint for RuhManga AI Studio (`ruhmanga`).
 
+mod batch_cmd;
 mod cleaner_cmd;
 mod memory_cmd;
 mod models_detect;
@@ -14,6 +15,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use batch_cmd::{BatchCommands, ChapterCommands, handle_batch_command, handle_chapter_command};
 use clap::{Parser, Subcommand, ValueEnum};
 use cleaner_cmd::{CleanArgs, CleanerCommands, handle_clean_command, handle_cleaner_command};
 use memory_cmd::{
@@ -274,6 +276,16 @@ enum Commands {
     Database {
         #[command(subcommand)]
         command: DatabaseCommands,
+    },
+    /// Advanced multi-chapter batch import, persistent SQLite queue, resume, retry, export, and self-test (Task 015).
+    Batch {
+        #[command(subcommand)]
+        command: BatchCommands,
+    },
+    /// Verify chapter completeness and export chapters as Folder, ZIP, or CBZ (Task 015).
+    Chapter {
+        #[command(subcommand)]
+        command: ChapterCommands,
     },
 }
 
@@ -734,6 +746,10 @@ fn main() -> ExitCode {
         Commands::Glossary { command } => handle_glossary_command(command),
         Commands::Memory { command } => handle_memory_command(command),
         Commands::Database { command } => handle_database_command(command),
+        Commands::Batch { command } => {
+            handle_batch_command(&runtime_config, cli.models_dir, command)
+        }
+        Commands::Chapter { command } => handle_chapter_command(command),
     }
 }
 

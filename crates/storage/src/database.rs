@@ -272,6 +272,28 @@ impl StorageDatabase {
         Ok(out)
     }
 
+    /// Executes an atomic `BEGIN IMMEDIATE ... COMMIT` transaction with a caller-defined error type
+    /// (used by higher-level crates such as `ruhmanga-batch` to propagate semantic errors inside SQLite transactions).
+    pub fn with_transaction_generic<T, E, F>(&self, f: F) -> Result<T, E>
+    where
+        E: From<StorageError>,
+        F: FnOnce(&Transaction<'_>) -> Result<T, E>,
+    {
+        let mut guard = self
+            .conn
+            .lock()
+            .map_err(|_| E::from(StorageError::LockPoisoned))?;
+        let tx = guard
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(StorageError::from_rusqlite)
+            .map_err(E::from)?;
+        let out = f(&tx)?;
+        tx.commit()
+            .map_err(StorageError::from_rusqlite)
+            .map_err(E::from)?;
+        Ok(out)
+    }
+
     /// Runs `PRAGMA integrity_check`, `PRAGMA foreign_key_check`, and FTS consistency verification.
     pub fn verify_integrity(&self, jobs_dir: Option<&Path>) -> StorageResult<IntegrityReport> {
         self.with_conn(|conn| verify_connection_integrity(conn, jobs_dir))

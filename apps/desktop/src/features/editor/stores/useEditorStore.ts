@@ -366,6 +366,11 @@ export const useEditorStore = create<EditorStoreState>((set, get) => ({
     try {
       const snap = await editorApi.save(documentId);
       set({ snapshot: snap, saving: false, lastSavedAt: Date.now() });
+      // Keep batch page editor revision fresh so ZIP/CBZ export always uses latest saved edit!
+      const { useBatchStore } = await import("../../batch/stores/useBatchStore");
+      void useBatchStore
+        .getState()
+        .syncEditorSaveToBatch(snap.document.document_id, snap.document.revision);
       if (!silent) {
         useDesktopStore
           .getState()

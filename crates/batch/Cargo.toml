@@ -1,0 +1,41 @@
+[package]
+name = "ruhmanga-batch"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Advanced chapter batch import, persistent SQLite job queue, resource-aware scheduling, recovery, validation, and ZIP/CBZ export for RuhManga AI Studio (Task 015)."
+
+[dependencies]
+ruhmanga-core = { path = "../core" }
+ruhmanga-editor = { path = "../editor" }
+ruhmanga-image = { path = "../image" }
+ruhmanga-inference = { path = "../inference", default-features = false }
+ruhmanga-memory = { path = "../memory" }
+ruhmanga-ocr = { path = "../ocr", default-features = false }
+ruhmanga-pipeline = { path = "../pipeline" }
+ruhmanga-resources = { path = "../resources" }
+ruhmanga-storage = { path = "../storage" }
+ruhmanga-translation = { path = "../translation" }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sysinfo.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+unicode-normalization.workspace = true
+walkdir.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+ruhmanga-cleaner = { path = "../cleaner", default-features = false }
+ruhmanga-detection = { path = "../detection", default-features = false }
+ruhmanga-models = { path = "../models" }
+ruhmanga-ocr = { path = "../ocr", default-features = false }
+ruhmanga-segmentation = { path = "../segmentation", default-features = false }
+ruhmanga-typesetting = { path = "../typesetting" }
+
+[lints]
+workspace = true

@@ -563,3 +563,99 @@ fn desktop_memory_service_persistence_isolation_and_backup_restore_work() {
     assert!(!status.encrypted_at_rest);
     let _ = fs::remove_dir_all(&root);
 }
+
+#[test]
+fn desktop_batch_service_import_queue_editor_lock_and_safe_shutdown() {
+    use ruhmanga_batch::{
+        ArchiveLimits, BatchConfig, CommitImportRequest, DiscoveryLimits, ImportScanRequest,
+        PageOrderPolicy,
+    };
+
+    let root = make_temp_root("desktop_batch");
+    let paths = AppPathsInfo::under_root(&root);
+    let state = Arc::new(DesktopAppState::initialize_with_paths(paths).expect("init state"));
+
+    assert!(state.capabilities().batch_chapter_zip_export);
+    assert!(!state.has_any_active_work());
+
+    let ch_dir = root.join("Manga_Batch_Input").join("Chapter 101");
+    fs::create_dir_all(&ch_dir).expect("mkdir");
+    for idx in [1, 2, 10] {
+        let img = generate_deterministic_pattern(
+            ImageSize::new(64, 64).expect("size"),
+            PixelFormat::Rgb8,
+        )
+        .expect("img");
+        save_image_file(
+            &img,
+            &ch_dir.join(format!("{idx}.png")),
+            None,
+            &SaveOptions {
+                format: OutputFormat::Png {
+                    compression: PngCompression::Fast,
+                },
+                overwrite: true,
+                jpeg_alpha_background: [255, 255, 255],
+                verify_after_save: false,
+            },
+            &ruhmanga_image::ImageLimits::default(),
+        )
+        .expect("save png");
+    }
+
+    let plan = state
+        .batch
+        .scan_import_sources(&ImportScanRequest {
+            input_paths: vec![root.join("Manga_Batch_Input")],
+            recursive: true,
+            series_id: None,
+            page_order: PageOrderPolicy::Natural,
+            discovery_limits: DiscoveryLimits::default(),
+            archive_limits: ArchiveLimits::default(),
+            staging_root: None,
+        })
+        .expect("scan batch");
+    assert_eq!(plan.chapters.len(), 1);
+    assert_eq!(plan.ready_candidates, 3);
+    let ordered: Vec<&str> = plan.chapters[0]
+        .pages
+        .iter()
+        .map(|p| p.display_file_name.as_str())
+        .collect();
+    assert_eq!(ordered, vec!["1.png", "2.png", "10.png"]);
+
+    let committed = state
+        .batch
+        .commit_import_plan(&CommitImportRequest {
+            plan_id: plan.plan_id,
+            expected_revision: plan.revision,
+            batch_name: Some("Desktop Batch Test".to_owned()),
+            config: BatchConfig::default(),
+        })
+        .expect("commit batch");
+    assert_eq!(committed.created_page_count, 3);
+
+    let detail = state
+        .batch
+        .get_batch_detail(committed.batch_id.as_str())
+        .expect("detail");
+    let pages = state
+        .batch
+        .list_chapter_pages(detail.chapters[0].batch_chapter_id.as_str())
+        .expect("pages");
+    let nav = state
+        .batch
+        .acquire_editor_page_lock(pages[0].task_id.as_str())
+        .expect("acquire editor lock");
+    assert_eq!(nav.total_pages, 3);
+    assert!(nav.next_task_id.is_some());
+    state
+        .batch
+        .release_editor_page_lock(pages[0].task_id.as_str());
+
+    let shutdown = state
+        .pause_and_shutdown_application()
+        .expect("pause shutdown");
+    assert!(shutdown.worker_stopped);
+    let _ = fs::remove_dir_all(&root);
+}

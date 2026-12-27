@@ -606,6 +606,9 @@ impl PipelineEngine {
         if scrubbed_old.translation != scrubbed_new.translation
             || scrubbed_old.glossary_path != scrubbed_new.glossary_path
             || scrubbed_old.series_context_path != scrubbed_new.series_context_path
+            || scrubbed_old.memory_db_path != scrubbed_new.memory_db_path
+            || scrubbed_old.memory_reduced_context != scrubbed_new.memory_reduced_context
+            || scrubbed_old.memory_page_id != scrubbed_new.memory_page_id
         {
             roots.push(PipelineStage::Translate);
             notes.push("translation/glossary/context config changed -> invalidating Translate + downstream".to_owned());

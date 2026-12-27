@@ -484,7 +484,17 @@ pub fn get_effective_pipeline_config(
 
 #[tauri::command]
 pub fn has_active_job(state: State<'_, Arc<DesktopAppState>>) -> bool {
-    state.has_active_job()
+    state.has_any_active_work()
+}
+
+#[tauri::command]
+pub fn pause_and_shutdown_application(
+    app: AppHandle,
+    state: State<'_, Arc<DesktopAppState>>,
+) -> DesktopResult<ShutdownReport> {
+    let report = state.pause_and_shutdown_application()?;
+    app.exit(0);
+    Ok(report)
 }
 
 #[tauri::command]

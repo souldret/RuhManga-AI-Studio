@@ -29,3 +29,4 @@ Pages link non-destructively to existing pipeline jobs (`project_job_links`) and
 - `assign_job_to_page` is idempotent and preserves `source_fingerprint` (SHA-256 of the untouched source image).
 - Archiving a series (`status = archived`) hides it from active listings while preserving all historical data; restoring brings it back immediately.
 - Selective Series Memory Export/Import (`export_series_memory` / `import_series_memory`) produces versioned JSON bundles containing only chosen memory categories — never images, models, or secrets.
+- **Multi-Chapter Batch Integration (Task 015)**: Series chapters and pages bind directly to `ruhmanga-batch` queues (`batch_jobs.series_id`, `batch_chapters.chapter_id`, `batch_page_tasks.page_id`), preserving chapter identity across renames/reorders and enabling one-click "Toplu Bölüm İçe Aktar" from the Series Library UI. See [BATCH_PROCESSING.md](BATCH_PROCESSING.md).

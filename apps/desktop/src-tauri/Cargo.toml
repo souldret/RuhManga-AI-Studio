@@ -21,6 +21,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 directories.workspace = true
+ruhmanga-batch = { path = "../../../crates/batch" }
 ruhmanga-core = { path = "../../../crates/core" }
 ruhmanga-editor = { path = "../../../crates/editor" }
 ruhmanga-image = { path = "../../../crates/image" }

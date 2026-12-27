@@ -2,6 +2,7 @@ export type ScreenId =
   | "overview"
   | "studio"
   | "editor"
+  | "batch"
   | "series"
   | "history"
   | "models"
@@ -70,6 +71,7 @@ export interface StartupStatus {
   total_registered_models: number;
   turkish_fonts_ready_count: number;
   interrupted_jobs_count: number;
+  interrupted_batches_count?: number;
   checks: DiagnosticCheckItem[];
 }
 
@@ -457,6 +459,7 @@ export interface PerformanceDiagnosticsSnapshot {
   model_lifecycle: {
     resident_count: number;
     total_loads: number;
+    total_reuses?: number;
     total_evictions: number;
     entries: Array<{
       key: { model_id: string; device: string };

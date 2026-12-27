@@ -1,15 +1,22 @@
 import { AlertTriangle } from "lucide-react";
+import { useBatchStore } from "../features/batch/stores/useBatchStore";
 import { tauriApi } from "../services/tauriApi";
 import { useDesktopStore } from "../stores/useDesktopStore";
 
 export function ShutdownModal() {
   const open = useDesktopStore((s) => s.shutdownPromptOpen);
   const activeJobId = useDesktopStore((s) => s.activeJobId);
+  const runningBatchId = useBatchStore((s) => s.runningBatchId);
   const setOpen = useDesktopStore((s) => s.setShutdownPromptOpen);
 
   if (!open) return null;
 
-  const handleSafeShutdown = async () => {
+  const handlePauseAndShutdown = async () => {
+    setOpen(false);
+    await tauriApi.pauseAndShutdownApplication();
+  };
+
+  const handleCancelAndShutdown = async () => {
     setOpen(false);
     await tauriApi.shutdownApplication();
   };
@@ -24,16 +31,19 @@ export function ShutdownModal() {
           </h3>
         </div>
         <p style={{ margin: "0 0 14px", color: "var(--text-secondary)", fontSize: 12.5 }}>
-          Şu anda çalışan bir çeviri işlemi var ({activeJobId ?? "aktif işlem"}). Uygulamayı
-          kapatırsanız işlem güvenli şekilde iptal edilecek ve tüm yapay zekâ worker süreçleri
-          temizlenerek sonlandırılacaktır. Tamamlanan kontrol noktaları korunur.
+          Şu anda çalışan bir işlem var ({runningBatchId ?? activeJobId ?? "aktif işlem"}).
+          Kuyruğu duraklatarak kapatırsanız tüm SQLite kuyruk durumu ve tamamlanmış sayfa kontrol
+          noktaları korunur ve uygulama yeniden açıldığında kaldığı yerden devam ettirilebilir.
         </p>
-        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
           <button type="button" className="btn" onClick={() => setOpen(false)}>
-            Çalışmaya Devam Et
+            Uygulamaya Dön
           </button>
-          <button type="button" className="btn btn-danger" onClick={handleSafeShutdown}>
-            İşlemi Durdur ve Güvenli Kapat
+          <button type="button" className="btn btn-primary" onClick={handlePauseAndShutdown}>
+            Kuyruğu Duraklat ve Kapat
+          </button>
+          <button type="button" className="btn btn-danger" onClick={handleCancelAndShutdown}>
+            İşlemleri İptal Et ve Kapat
           </button>
         </div>
       </div>

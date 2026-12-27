@@ -28,7 +28,7 @@ pub struct StudioBackendController {
     recommendation: HardwareRecommendation,
     supervisor: Arc<WorkerSupervisor>,
     executor: Arc<IsolatedWorkerStageExecutor>,
-    engine: PipelineEngine,
+    engine: Arc<PipelineEngine>,
     events: ResourceEventQueue,
 }
 
@@ -85,13 +85,13 @@ impl StudioBackendController {
             retain_translation_server,
             recommendation.keep_vision_worker_warm,
         ));
-        let engine = PipelineEngine::with_executor(
+        let engine = Arc::new(PipelineEngine::with_executor(
             workspace,
             registry,
             storage,
             runtime_config,
             Arc::clone(&executor) as Arc<dyn crate::executor::StageExecutor>,
-        );
+        ));
 
         Self {
             hardware,
@@ -115,7 +115,14 @@ impl StudioBackendController {
 
     #[must_use]
     pub fn engine(&self) -> &PipelineEngine {
-        &self.engine
+        self.engine.as_ref()
+    }
+
+    /// Returns a shared handle to the same warm pipeline engine (Task 015 batch scheduler
+    /// reuses one engine + warm worker/translation sessions across consecutive pages).
+    #[must_use]
+    pub fn engine_arc(&self) -> Arc<PipelineEngine> {
+        Arc::clone(&self.engine)
     }
 
     #[must_use]
@@ -180,6 +187,12 @@ impl StudioBackendController {
     #[must_use]
     pub fn loaded_models(&self) -> LifecycleStatistics {
         self.executor.lifecycle.statistics()
+    }
+
+    /// Returns a cloned handle to the shared thread-safe `ModelLifecycleManager`.
+    #[must_use]
+    pub fn lifecycle(&self) -> ruhmanga_resources::ModelLifecycleManager {
+        self.executor.lifecycle.clone()
     }
 
     /// Evaluates current host memory pressure.

@@ -4,6 +4,7 @@
 //! `ruhmanga-typesetting`, `ruhmanga-resources`, `ruhmanga-image`) while keeping all
 //! ONNX Runtime vision inference isolated inside `ruhmanga-vision-worker.exe`.
 
+pub mod batch_bridge;
 pub mod commands;
 pub mod editor_bridge;
 pub mod error;
@@ -106,14 +107,15 @@ pub fn run() {
         })
         .on_window_event(move |window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                if state_for_close.has_active_job() {
-                    // Prevent abrupt termination while an AI translation job is running;
+                if state_for_close.has_any_active_work() {
+                    // Prevent abrupt termination while an AI translation job or batch is running;
                     // prompt the user via React ShutdownModal!
                     api.prevent_close();
                     let _ = window.emit(
                         "app://close-requested",
                         serde_json::json!({
                             "active_job_id": state_for_close.active_job_id(),
+                            "active_batch_id": state_for_close.active_batch_id(),
                         }),
                     );
                 } else {
@@ -170,6 +172,7 @@ pub fn run() {
             commands::reset_settings,
             commands::get_effective_pipeline_config,
             commands::has_active_job,
+            commands::pause_and_shutdown_application,
             commands::shutdown_application,
             commands::open_editor_document,
             commands::open_editor_image,
@@ -237,6 +240,49 @@ pub fn run() {
             memory_bridge::list_database_backups,
             memory_bridge::verify_database_backup,
             memory_bridge::restore_database_backup,
+            batch_bridge::scan_import_sources,
+            batch_bridge::get_import_plan,
+            batch_bridge::update_import_order,
+            batch_bridge::validate_import_plan,
+            batch_bridge::commit_import_plan,
+            batch_bridge::cancel_import,
+            batch_bridge::create_batch,
+            batch_bridge::get_batch,
+            batch_bridge::list_batches,
+            batch_bridge::list_interrupted_batches,
+            batch_bridge::update_batch_config,
+            batch_bridge::start_batch,
+            batch_bridge::pause_batch,
+            batch_bridge::resume_batch,
+            batch_bridge::cancel_batch,
+            batch_bridge::list_batch_chapters,
+            batch_bridge::list_chapter_pages,
+            batch_bridge::reorder_queue_item,
+            batch_bridge::update_queue_priority,
+            batch_bridge::pause_chapter,
+            batch_bridge::resume_chapter,
+            batch_bridge::cancel_chapter,
+            batch_bridge::retry_chapter,
+            batch_bridge::retry_failed_batch_pages,
+            batch_bridge::retry_page,
+            batch_bridge::cancel_page,
+            batch_bridge::get_page_processing_status,
+            batch_bridge::get_batch_page_thumbnail,
+            batch_bridge::open_page_editor,
+            batch_bridge::release_page_editor_lock,
+            batch_bridge::sync_batch_page_editor_save,
+            batch_bridge::get_chapter_editor_navigation,
+            batch_bridge::get_batch_progress,
+            batch_bridge::get_batch_statistics,
+            batch_bridge::get_batch_review_items,
+            batch_bridge::acknowledge_batch_page_review,
+            batch_bridge::validate_chapter_output,
+            batch_bridge::plan_chapter_export,
+            batch_bridge::export_chapter,
+            batch_bridge::export_batch,
+            batch_bridge::cancel_export,
+            batch_bridge::get_export_result,
+            batch_bridge::list_export_results,
         ]);
 
     if let Err(err) = builder.run(tauri::generate_context!()) {
@@ -253,6 +299,9 @@ pub struct StartupCliArgs {
     pub open_job: Option<String>,
     pub open_editor_job: Option<String>,
     pub open_series: Option<String>,
+    pub open_batch: Option<String>,
+    pub open_batch_wizard: bool,
+    pub batch_tab: Option<&'static str>,
     pub series_tab: Option<&'static str>,
     pub editor_tab: Option<&'static str>,
     pub editor_tool: Option<&'static str>,
@@ -268,6 +317,9 @@ pub fn parse_startup_cli_args() -> StartupCliArgs {
         open_job: None,
         open_editor_job: None,
         open_series: None,
+        open_batch: None,
+        open_batch_wizard: false,
+        batch_tab: None,
         series_tab: None,
         editor_tab: None,
         editor_tool: None,
@@ -284,6 +336,7 @@ pub fn parse_startup_cli_args() -> StartupCliArgs {
                         "overview" => Some("overview"),
                         "studio" => Some("studio"),
                         "editor" => Some("editor"),
+                        "batch" => Some("batch"),
                         "series" => Some("series"),
                         "history" => Some("history"),
                         "models" => Some("models"),
@@ -299,6 +352,29 @@ pub fn parse_startup_cli_args() -> StartupCliArgs {
                 cfg.open_series = args.next();
                 if cfg.screen.is_none() {
                     cfg.screen = Some("series");
+                }
+            }
+            "--open-batch" => {
+                cfg.open_batch = args.next();
+                if cfg.screen.is_none() {
+                    cfg.screen = Some("batch");
+                }
+            }
+            "--open-batch-wizard" => {
+                cfg.open_batch_wizard = true;
+                if cfg.screen.is_none() {
+                    cfg.screen = Some("batch");
+                }
+            }
+            "--batch-tab" => {
+                if let Some(val) = args.next() {
+                    cfg.batch_tab = match val.as_str() {
+                        "queue" => Some("queue"),
+                        "review" => Some("review"),
+                        "export" => Some("export"),
+                        "config" => Some("config"),
+                        _ => None,
+                    };
                 }
             }
             "--series-tab" => {

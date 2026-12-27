@@ -218,3 +218,13 @@ Measured on release build (`outputs/task014_review/memory_benchmarks.json`, SQLi
 - **Real LLM retrieval overhead (`hy-mt3-7b-q4-k-m`)**: `4.11 – 6.58 ms` (< `0.6%` of `933 – 1,767 ms` inference time).
 - **Online Backup / Verified Restore (53.2 MiB DB)**: `1,695.21 ms` / `4,090.42 ms`.
 See [MEMORY_BENCHMARKS.md](MEMORY_BENCHMARKS.md) for full tables.
+
+
+## Task 015 — Multi-Chapter Batch Processing & Synthetic 300-Page Benchmarks
+
+- **Real 2-Chapter / 4-Page Multilingual Offline AI Benchmark (`--no-cache`, `Fast`, `Auto`)**:
+  - Standalone (4 cold jobs): `54.61 s` total (`13.65 s/page`, `4.39 pages/min`, `4` model loads).
+  - Batch (`ruhmanga-batch`, warm worker + frozen SQLite snapshot): **`46.33 s`** total (`11.58 s/page`, `5.18 pages/min`, **`1`** model load = **`-75%` loads**, `3` session reuses, **`-15.17%`** wall time, `0` failed pages, `0` worker restarts, verified ZIP + CBZ exports).
+- **Synthetic 300-Page / 10-Chapter SQLite Queue & Export Stress (`real_ai_inference = false`)**:
+  - Scan & natural sort: `257.25 ms`; idempotent commit: `1,755.78 ms`; 300-page transactional claim/checkpoint/complete loop: `14,287.89 ms`; 10 verified ZIP archives (`Stored` vs `Deflate`): `1,084.50 ms` vs `1,101.56 ms`; SQLite DB `2.12 MiB` (`WAL` `3.97 MiB`).
+See [BATCH_BENCHMARKS.md](BATCH_BENCHMARKS.md) for full tables.

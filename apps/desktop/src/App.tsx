@@ -3,6 +3,7 @@ import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   Activity,
   BookMarked,
+  FolderKanban,
   History,
   Image as ImageIcon,
   Layers,
@@ -15,6 +16,9 @@ import {
 } from "lucide-react";
 import { ShutdownModal } from "./components/ShutdownModal";
 import { StatusBar } from "./components/StatusBar";
+import { BatchPage } from "./features/batch/BatchPage";
+import { batchApi } from "./features/batch/services/batchApi";
+import { useBatchStore } from "./features/batch/stores/useBatchStore";
 import { EditorPage } from "./features/editor/EditorPage";
 import { editorApi } from "./features/editor/services/editorApi";
 import { useEditorStore } from "./features/editor/stores/useEditorStore";
@@ -31,6 +35,7 @@ import { StudioPage } from "./pages/StudioPage";
 import { isTauriRuntime, tauriApi } from "./services/tauriApi";
 import { useDesktopStore } from "./stores/useDesktopStore";
 import type { ScreenId } from "./types/backend";
+import type { BatchViewTab } from "./types/batch";
 import type { EditorToolId, InspectorTabId } from "./types/editor";
 import type { SeriesTabId } from "./types/memory";
 
@@ -38,6 +43,7 @@ const NAV_ITEMS: Array<{ id: ScreenId; label: string; icon: typeof LayoutDashboa
   { id: "overview", label: "Genel Bakış", icon: LayoutDashboard },
   { id: "studio", label: "Çeviri Stüdyosu", icon: ImageIcon },
   { id: "editor", label: "Görsel Editör", icon: PenTool },
+  { id: "batch", label: "Toplu İşlemler", icon: FolderKanban },
   { id: "series", label: "Seri Kütüphanesi", icon: BookMarked },
   { id: "history", label: "İşlem Geçmişi", icon: History },
   { id: "models", label: "Model Merkezi", icon: Layers },
@@ -70,7 +76,17 @@ export function App() {
             cfg.compare_mode;
         }
         if (cfg.screen) useDesktopStore.getState().setScreen(cfg.screen as ScreenId);
-        if (cfg.open_series) {
+        if (cfg.open_batch) {
+          useDesktopStore.getState().setScreen("batch");
+          await useBatchStore.getState().refreshBatches();
+          await useBatchStore.getState().selectBatch(cfg.open_batch);
+          if (cfg.batch_tab) {
+            useBatchStore.getState().setActiveTab(cfg.batch_tab as BatchViewTab);
+          }
+        } else if (cfg.open_batch_wizard) {
+          useDesktopStore.getState().setScreen("batch");
+          useBatchStore.getState().openWizard(null);
+        } else if (cfg.open_series) {
           useDesktopStore.getState().setScreen("series");
           await useMemoryStore
             .getState()
@@ -120,6 +136,8 @@ export function App() {
         tauriApi.listenWorkerStatus((ws) => store.handleWorkerStatus(ws)),
         tauriApi.listenCloseRequested(() => store.setShutdownPromptOpen(true)),
         editorApi.listenAiCandidate((evt) => useEditorStore.getState().handleAiEvent(evt)),
+        batchApi.listenBatchEvent((evt) => useBatchStore.getState().handleBatchEvent(evt)),
+        batchApi.listenBatchFinished((evt) => useBatchStore.getState().handleBatchFinished(evt)),
         getCurrentWebview().onDragDropEvent((event) => {
           if (event.payload.type === "enter" || event.payload.type === "over") {
             setIsDragActive(true);
@@ -201,6 +219,7 @@ export function App() {
         {screen === "overview" && <OverviewPage />}
         {screen === "studio" && <StudioPage isDragActive={isDragActive} />}
         {screen === "editor" && <EditorPage />}
+        {screen === "batch" && <BatchPage />}
         {screen === "series" && <SeriesPage />}
         {screen === "history" && <HistoryPage />}
         {screen === "models" && <ModelsPage />}

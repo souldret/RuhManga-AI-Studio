@@ -15,6 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use ruhmanga_batch::BatchService;
 use ruhmanga_core::{APP_NAME, APP_VERSION};
 use ruhmanga_editor::EditorService;
 use ruhmanga_image::{
@@ -115,6 +116,7 @@ pub struct StartupStatus {
     pub total_registered_models: usize,
     pub turkish_fonts_ready_count: usize,
     pub interrupted_jobs_count: usize,
+    pub interrupted_batches_count: usize,
     pub checks: Vec<DiagnosticCheckItem>,
 }
 
@@ -303,7 +305,9 @@ pub struct DesktopAppState {
     pub preview: Arc<PreviewService>,
     pub editor: Arc<EditorService>,
     pub memory: Arc<MemoryService>,
+    pub batch: Arc<BatchService>,
     active_job: Mutex<Option<ActiveJobRecord>>,
+    active_batch_id: Mutex<Option<String>>,
     active_downloads: Mutex<HashMap<String, Arc<AtomicBool>>>,
     shutting_down: AtomicBool,
 }
@@ -372,6 +376,19 @@ impl DesktopAppState {
         .map_err(|e| DesktopError::from_memory(&e))?;
         let memory = Arc::new(memory_svc);
 
+        let batch_workspace_root = paths
+            .jobs_dir
+            .parent()
+            .map(PathBuf::from)
+            .unwrap_or_else(|| paths.app_data_dir.clone());
+        let batch_svc = BatchService::new(
+            Arc::clone(&memory),
+            &batch_workspace_root,
+            paths.jobs_dir.clone(),
+        )
+        .map_err(|e| DesktopError::from_batch(&e))?;
+        let batch = Arc::new(batch_svc);
+
         Ok(Self {
             paths,
             registry,
@@ -385,7 +402,9 @@ impl DesktopAppState {
             preview,
             editor,
             memory,
+            batch,
             active_job: Mutex::new(None),
+            active_batch_id: Mutex::new(None),
             active_downloads: Mutex::new(HashMap::new()),
             shutting_down: AtomicBool::new(false),
         })
@@ -410,7 +429,7 @@ impl DesktopAppState {
         AppCapabilities {
             manual_visual_editor: true,
             series_glossary_database: true,
-            batch_chapter_zip_export: false,
+            batch_chapter_zip_export: true,
             single_page_translation: true,
             model_management: true,
             font_management: true,
@@ -511,6 +530,29 @@ impl DesktopAppState {
 
     pub fn has_active_job(&self) -> bool {
         self.active_job.lock().map(|g| g.is_some()).unwrap_or(false)
+    }
+
+    pub fn has_active_batch(&self) -> bool {
+        self.batch.has_active_batch()
+            || self
+                .active_batch_id
+                .lock()
+                .map(|g| g.is_some())
+                .unwrap_or(false)
+    }
+
+    pub fn has_any_active_work(&self) -> bool {
+        self.has_active_job() || self.has_active_batch()
+    }
+
+    pub fn active_batch_id(&self) -> Option<String> {
+        self.active_batch_id.lock().ok().and_then(|g| g.clone())
+    }
+
+    pub fn set_active_batch_id(&self, id: Option<String>) {
+        if let Ok(mut guard) = self.active_batch_id.lock() {
+            *guard = id;
+        }
     }
 
     pub fn active_job_id(&self) -> Option<String> {
@@ -1456,6 +1498,11 @@ impl DesktopAppState {
                 )
             })
             .count();
+        let interrupted_batches_count = self
+            .batch
+            .list_interrupted_batches()
+            .map(|v| v.len())
+            .unwrap_or(0);
         let (settings_recovered, settings_recovery_warning) = self
             .settings_recovery
             .lock()
@@ -1581,6 +1628,20 @@ impl DesktopAppState {
             });
         }
 
+        if interrupted_batches_count > 0 {
+            checks.push(DiagnosticCheckItem {
+                id: "interrupted_batches".to_owned(),
+                category: "Kurtarma".to_owned(),
+                title: "Yarım Kalan Toplu İşlemler".to_owned(),
+                status: "warning".to_owned(),
+                detail: format!(
+                    "{interrupted_batches_count} yarım kalmış veya duraklatılmış toplu işlem SQLite kuyruğundan devam ettirilebilir."
+                ),
+                action_label: Some("Toplu İşlemleri Aç".to_owned()),
+                action_target: Some("batch".to_owned()),
+            });
+        }
+
         if settings_recovered {
             checks.push(DiagnosticCheckItem {
                 id: "settings_recovery".to_owned(),
@@ -1617,6 +1678,7 @@ impl DesktopAppState {
             total_registered_models: usage.total_registered_count,
             turkish_fonts_ready_count,
             interrupted_jobs_count,
+            interrupted_batches_count,
             checks,
         })
     }
@@ -1677,17 +1739,21 @@ impl DesktopAppState {
     }
 
     /// Gracefully stops active jobs/downloads, shuts down isolated vision worker & `llama-server`,
-    /// ensuring ZERO orphan worker processes remain on exit!
-    pub fn shutdown_application(&self) -> DesktopResult<ShutdownReport> {
+    /// Pauses any active batch/job cleanly at a safe boundary and shuts down workers.
+    pub fn pause_and_shutdown_application(&self) -> DesktopResult<ShutdownReport> {
         let started = Instant::now();
         self.shutting_down.store(true, Ordering::SeqCst);
 
-        let mut cancelled_active_jobs = 0usize;
+        let mut paused_count = 0usize;
         if let Ok(guard) = self.active_job.lock()
             && let Some(ref rec) = *guard
         {
-            rec.cancel_token.request_cancel();
-            cancelled_active_jobs = 1;
+            rec.cancel_token.request_pause();
+            paused_count += 1;
+        }
+        if let Some(bid) = self.active_batch_id() {
+            let _ = self.batch.pause_batch(&bid);
+            paused_count += 1;
         }
 
         let mut cancelled_downloads = 0usize;
@@ -1698,10 +1764,56 @@ impl DesktopAppState {
             }
         }
 
-        // Wait briefly for cooperative active job shutdown (bounded to avoid freezing exit).
+        if paused_count > 0 {
+            let deadline = Instant::now() + Duration::from_secs(4);
+            while self.has_any_active_work() && Instant::now() < deadline {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+
+        let worker_stopped = if let Ok(ctrl) = self.controller.lock() {
+            ctrl.shutdown().is_ok()
+        } else {
+            false
+        };
+
+        Ok(ShutdownReport {
+            cancelled_active_jobs: paused_count,
+            cancelled_downloads,
+            worker_stopped,
+            elapsed_ms: started.elapsed().as_secs_f64() * 1000.0,
+        })
+    }
+
+    /// ensuring ZERO orphan worker processes remain on exit!
+    pub fn shutdown_application(&self) -> DesktopResult<ShutdownReport> {
+        let started = Instant::now();
+        self.shutting_down.store(true, Ordering::SeqCst);
+
+        let mut cancelled_active_jobs = 0usize;
+        if let Ok(guard) = self.active_job.lock()
+            && let Some(ref rec) = *guard
+        {
+            rec.cancel_token.request_cancel();
+            cancelled_active_jobs += 1;
+        }
+        if let Some(bid) = self.active_batch_id() {
+            let _ = self.batch.cancel_batch(&bid);
+            cancelled_active_jobs += 1;
+        }
+
+        let mut cancelled_downloads = 0usize;
+        if let Ok(map) = self.active_downloads.lock() {
+            for flag in map.values() {
+                flag.store(true, Ordering::SeqCst);
+                cancelled_downloads += 1;
+            }
+        }
+
+        // Wait briefly for cooperative active job/batch shutdown (bounded to avoid freezing exit).
         if cancelled_active_jobs > 0 {
             let deadline = Instant::now() + Duration::from_secs(3);
-            while self.has_active_job() && Instant::now() < deadline {
+            while self.has_any_active_work() && Instant::now() < deadline {
                 std::thread::sleep(Duration::from_millis(50));
             }
         }

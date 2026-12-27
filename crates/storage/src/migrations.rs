@@ -14,7 +14,7 @@ use crate::database::{now_unix_ms, sha256_str_hex};
 use crate::error::{StorageError, StorageResult};
 
 /// Highest schema version supported by this build of RuhManga AI Studio.
-pub const LATEST_SCHEMA_VERSION: u32 = 4;
+pub const LATEST_SCHEMA_VERSION: u32 = 5;
 
 #[derive(Debug, Clone, Copy)]
 pub struct MigrationDef {
@@ -44,6 +44,11 @@ pub const MIGRATIONS: &[MigrationDef] = &[
         version: 4,
         name: "0004_search_indexes",
         sql: include_str!("../migrations/0004_search_indexes.sql"),
+    },
+    MigrationDef {
+        version: 5,
+        name: "0005_batch_processing",
+        sql: include_str!("../migrations/0005_batch_processing.sql"),
     },
 ];
 

@@ -35,7 +35,7 @@ fn migrations_foreign_keys_unique_constraints_and_transaction_rollback() {
     assert!(st.foreign_keys_enabled);
     assert!(st.fts5_available);
     assert!(!st.encrypted_at_rest);
-    assert_eq!(st.applied_migrations.len(), 4);
+    assert_eq!(st.applied_migrations.len(), 5);
 
     // Foreign key violation MUST fail when inserting chapter for non-existent series!
     let fk_err = db.with_conn(|c| {

@@ -21,6 +21,7 @@ import { normalizeError } from "../../services/tauriApi";
 import { useDesktopStore } from "../../stores/useDesktopStore";
 import type { SeriesSettings, SeriesTabId } from "../../types/memory";
 import { formatDateTime } from "../../utils/format";
+import { useBatchStore } from "../batch/stores/useBatchStore";
 import { useEditorStore } from "../editor/stores/useEditorStore";
 import { CharactersTab } from "./panels/CharactersTab";
 import { ContextInspectorModal } from "./panels/ContextInspectorModal";
@@ -570,6 +571,16 @@ export function SeriesPage() {
               onClick={() => void handleAddChapter()}
             >
               <Plus size={14} /> Bölüm Ekle
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                useBatchStore.getState().openWizard(series.series_id);
+                useDesktopStore.getState().setScreen("batch");
+              }}
+            >
+              <Layers size={14} /> Toplu Bölüm İçe Aktar
             </button>
           </div>
 

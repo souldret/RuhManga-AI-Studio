@@ -1,6 +1,6 @@
 # Database Schema — RuhManga AI Studio
 
-Schema version: **4** (managed by `crates/storage/migrations/`).
+Schema version: **5** (managed by `crates/storage/migrations/`).
 
 ## Entity Relationship Summary
 
@@ -37,3 +37,8 @@ All series-scoped tables carry an explicit `series_id` foreign key referencing `
 ### Migration `0004_search_indexes.sql` — B-Tree & FTS5 Indexes
 - Composite B-Tree indexes on `(series_id, chronological_order)`, `(series_id, normalized_source_key, scope, locked)`, `(series_id, normalized_source_text, approval_status)`, `(series_id, normalized_key)`, `(entity_kind, entity_id)`, and `(series_id, created_unix_ms)`.
 - FTS5 virtual tables (`glossary_fts`, `translation_memory_fts`, `character_aliases_fts`, `story_memory_fts`) with `unicode61` tokenizer and automatic `AFTER INSERT / UPDATE / DELETE` synchronization triggers plus programmatic `rebuild_fts_indexes()`.
+
+### Migration `0005_batch_processing.sql` — Persistent Multi-Chapter Batch Queue, Import & Export (Task 015)
+- `import_manifests` — versioned import preview plans (`plan_id`, `revision`, `status`, `committed_batch_id`, `staging_dir`) for optimistic concurrency and idempotent commits.
+- `batch_jobs`, `batch_chapters`, `batch_page_tasks` — persistent multi-chapter queue linking directly to canonical `series`, `chapters`, and `pages` with transactional `BEGIN IMMEDIATE` lease-based claiming (`claim_owner`, `claim_token`, `claim_expires_unix_ms`), editor revision tracking, and model-load/cache counters.
+- `batch_task_attempts`, `batch_checkpoints`, `batch_context_snapshots`, `batch_events`, `export_manifests` — immutable attempt audit log, verified checkpoints, frozen memory snapshot references, monotonic event sequence, and Task 016-ready export manifests. See [BATCH_SCHEMA.md](BATCH_SCHEMA.md).

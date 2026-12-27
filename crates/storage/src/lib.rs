@@ -15,8 +15,9 @@ pub use backup::{
     restore_from_backup, verify_backup_file,
 };
 pub use database::{
-    DatabaseStatusReport, QueryPlanStep, StorageConfig, StorageDatabase, default_backups_dir,
-    default_database_path, fts5_escape_query, now_unix_ms, sha256_file_hex, sha256_str_hex,
+    DEFAULT_BACKUP_RETENTION, DEFAULT_BUSY_TIMEOUT_MS, DatabaseStatusReport, QueryPlanStep,
+    StorageConfig, StorageDatabase, default_backups_dir, default_database_path, fts5_escape_query,
+    now_unix_ms, sha256_file_hex, sha256_str_hex,
 };
 pub use error::{StorageError, StorageResult};
 pub use integrity::{ArtifactLinkAudit, IntegrityReport, verify_database_integrity};

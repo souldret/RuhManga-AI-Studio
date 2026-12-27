@@ -18,6 +18,7 @@ cuda = ["ruhmanga-inference/cuda", "ruhmanga-detection/cuda", "ruhmanga-segmenta
 
 [dependencies]
 clap.workspace = true
+ruhmanga-batch = { path = "../batch" }
 ruhmanga-cleaner = { path = "../cleaner", default-features = false }
 ruhmanga-core = { path = "../core" }
 ruhmanga-detection = { path = "../detection", default-features = false }

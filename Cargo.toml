@@ -18,6 +18,7 @@ members = [
     "crates/editor",
     "crates/storage",
     "crates/memory",
+    "crates/batch",
     "crates/cli",
     "apps/desktop/src-tauri",
 ]
@@ -42,7 +43,7 @@ rusqlite = { version = "0.44", default-features = false, features = ["bundled", 
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.11"
-sysinfo = { version = "0.36", default-features = false, features = ["system"] }
+sysinfo = { version = "0.36", default-features = false, features = ["system", "disk"] }
 thiserror = "2.0"
 tiny-skia = "0.12"
 tracing = "0.1"
@@ -50,6 +51,8 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 unicode-normalization = "0.1"
 unicode-segmentation = "1.14"
 ureq = { version = "3.6", default-features = false, features = ["native-tls"] }
+walkdir = "2.5"
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

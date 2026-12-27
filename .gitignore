@@ -84,7 +84,7 @@ apps/desktop/src-tauri/gen/
 *.dmp
 logs/
 
-# Local SQLite database, WAL/SHM files, and backups (Task 014)
+# Local SQLite database, WAL/SHM files, batch workspaces, and backups (Tasks 014-015)
 *.sqlite3
 *.sqlite3-wal
 *.sqlite3-shm
@@ -92,3 +92,4 @@ logs/
 *.db-shm
 database/
 backups/
+/batch/

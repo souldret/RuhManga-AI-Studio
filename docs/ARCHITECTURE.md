@@ -1,8 +1,8 @@
 # Architecture — RuhManga AI Studio
 
-## 1. Current Architecture (Task 012 — Native Tauri 2 Desktop Application + Isolated Vision Worker + 16-Crate Rust Workspace)
+## 1. Current Architecture (Task 015 — Advanced Multi-Chapter Batch Processing + Native Tauri 2 Desktop Application + 20-Crate Rust Workspace)
 
-RuhManga AI Studio currently consists of a sixteen-crate Rust 2024 Cargo workspace (`MSRV 1.92`) plus a React 19 + TypeScript + Vite frontend (`apps/desktop/`) embedded offline into `ruhmanga-desktop.exe`, preserving strictly acyclic dependency boundaries and OS-level native AI worker isolation:
+RuhManga AI Studio currently consists of a twenty-crate Rust 2024 Cargo workspace (`MSRV 1.92`) plus a React 19 + TypeScript + Konva.js + Vite frontend (`apps/desktop/`) embedded offline into `ruhmanga-desktop.exe`, preserving strictly acyclic dependency boundaries and OS-level native AI worker isolation:
 
 ```text
 ruhmanga-ai-studio (workspace root)
@@ -21,6 +21,10 @@ ruhmanga-ai-studio (workspace root)
 │   ├── worker-protocol/ (library crate: ruhmanga-worker-protocol — versioned bounded length-prefixed JSON IPC v1)
 │   ├── vision-worker/   (binary crate: ruhmanga-vision-worker -> standalone isolated ONNX Runtime OS process)
 │   ├── pipeline/        (library crate: ruhmanga-pipeline — orchestration, WorkerSupervisor, StudioBackendController, checkpoints, cache)
+│   ├── editor/          (library crate: ruhmanga-editor — authoritative non-destructive manga editor, mask painting, clone stamp, tile compositor)
+│   ├── storage/         (library crate: ruhmanga-storage — bundled SQLite 3.55.0 WAL/FK/FTS5, migrations v1..v5, Online Backup/Restore)
+│   ├── memory/          (library crate: ruhmanga-memory — series/chapter/page hierarchy, characters, locked glossary, TM, story memory, snapshots)
+│   ├── batch/           (library crate: ruhmanga-batch — multi-chapter import, archive security, natural sorting, persistent SQLite queue, scheduler, ZIP/CBZ export)
 │   └── cli/             (binary crate: ruhmanga-cli -> executable: ruhmanga)
 ├── assets/
 │   └── fonts/           (7 bundled SIL OFL-1.1 Turkish-complete TTF faces + verbatim OFL-*.txt + SHA-256 manifest.json)
@@ -58,7 +62,8 @@ ruhmanga-ai-studio (workspace root)
 | `ruhmanga-cleaner` | Library | Translation-aware cleaning authorization & protected-mask subtraction, clean-ring heuristic background analysis, model-free SolidFill / planar Gradient / Harmonic Diffusion classical cleaning, lazy reusable `lama-manga-dynamic-fp32` ONNX inpainting (symmetric modulo-8 padding, bounded tiling), bit-exact outside-mask pixel integrity (`0` outside diffs), reversible region-local patches, measurable QC + bounded retries, and versioned JSON schema (`v1`). |
 | `ruhmanga-typesetting` | Library | Pure-Rust Turkish typesetting engine (`cosmic-text 0.19`, `tiny-skia 0.12`, `unicode-segmentation 1.14`, zero AI runtime deps): bundled SIL OFL-1.1 Turkish fonts & `skrifa` `cmap` auditing, strict Turkish casing, flood-fill bubble ellipse/rect geometry, 3-point chord shape-aware DP layout, 8 style presets, Euclidean stroke, Gaussian drop shadow, bilinear rotation, Union-Find atomic cleaning rollback, incremental single-layer editing, and bit-exact outside-allowed pixel integrity (`0` outside diffs). |
 | `ruhmanga-pipeline` | Library | Central end-to-end Rust pipeline orchestration engine (zero CLI/GUI deps, zero new third-party crates): 9-stage sequential execution with explicit model load/drop lifecycle, `Fast`/`Balanced`/`Accurate` presets, DAG dependency planning & cycle rejection, 14-state `JobStatus` machine, PID `JobLockGuard` with stale-lock recovery, generation-scoped atomic checkpoints + rollback, dependency-scoped SHA-256 `PipelineStageCache`, incremental font/translation/OCR edits preserving `manual_provenance`, cooperative pause/cancel, bounded `EventBus` + `BackgroundJobHandle`, and mandatory 5-invariant `FinalValidationReport`. |
-| `ruhmanga-cli` | Binary (`ruhmanga`) | Command-line entrypoint providing `--help`, `--version`, `doctor [--json]`, `run`, `pipeline`, `jobs`, `hardware`, `resources`, `workers`, `inference`, `image`, `models`, `detect`, `detection`, `segment`, `segmentation`, `ocr`, `translate`, `translation`, `clean`, `cleaner`, `fonts`, `typeset`, and `typesetting`. |
+| `ruhmanga-batch` | Library | Persistent multi-chapter batch import (images/folders/ZIP/CBZ), strict archive security & bounded ZIP bomb protection, Unicode NFC natural sorting & non-float chapter chronology, transactional SQLite queue claiming, frozen series-memory snapshots, crash recovery, chapter completeness validation, and verified Folder/ZIP/CBZ export with Task 016 manifests. See [BATCH_PROCESSING.md](BATCH_PROCESSING.md). |
+| `ruhmanga-cli` | Binary (`ruhmanga`) | Command-line entrypoint providing `--help`, `--version`, `doctor [--json]`, `run`, `pipeline`, `jobs`, `batch`, `chapter`, `series`, `glossary`, `memory`, `database`, `hardware`, `resources`, `workers`, `inference`, `image`, `models`, `detect`, `detection`, `segment`, `segmentation`, `ocr`, `translate`, `translation`, `clean`, `cleaner`, `fonts`, `typeset`, and `typesetting`. |
 | `ruhmanga-desktop` | Binary (`ruhmanga-desktop`) | Native Windows x64 Tauri 2 desktop application (`apps/desktop/src-tauri/`) wrapping `StudioBackendController`, `ModelRegistry`, `ModelStorage`, `FontManager`, `PreviewService` (`ruhmanga-preview://`), versioned `DesktopSettings`, and embedded React 19 + TypeScript Turkish UI — zero ONNX Runtime loaded in main desktop process. See [DESKTOP_ARCHITECTURE.md](DESKTOP_ARCHITECTURE.md). |
 
 ### Key Task 002 Architectural Decisions

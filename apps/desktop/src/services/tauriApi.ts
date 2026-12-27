@@ -71,6 +71,9 @@ export interface StartupCliArgs {
   open_job?: string | null;
   open_editor_job?: string | null;
   open_series?: string | null;
+  open_batch?: string | null;
+  open_batch_wizard?: boolean;
+  batch_tab?: string | null;
   series_tab?: string | null;
   editor_tab?: string | null;
   editor_tool?: string | null;
@@ -144,6 +147,7 @@ export const tauriApi = {
   resetSettings: () => invoke<DesktopSettings>("reset_settings"),
 
   hasActiveJob: () => invoke<boolean>("has_active_job"),
+  pauseAndShutdownApplication: () => invoke<unknown>("pause_and_shutdown_application"),
   shutdownApplication: () => invoke<unknown>("shutdown_application"),
 
   openImageDialog: async (): Promise<string[]> => {
@@ -198,6 +202,11 @@ export const tauriApi = {
     listen<PerformanceDiagnosticsSnapshot>("telemetry://update", (ev) => cb(ev.payload)),
   listenWorkerStatus: (cb: (e: WorkerSupervisorSnapshot) => void): Promise<UnlistenFn> =>
     listen<WorkerSupervisorSnapshot>("worker://status", (ev) => cb(ev.payload)),
-  listenCloseRequested: (cb: (e: { active_job_id?: string | null }) => void): Promise<UnlistenFn> =>
-    listen<{ active_job_id?: string | null }>("app://close-requested", (ev) => cb(ev.payload)),
+  listenCloseRequested: (
+    cb: (e: { active_job_id?: string | null; active_batch_id?: string | null }) => void
+  ): Promise<UnlistenFn> =>
+    listen<{ active_job_id?: string | null; active_batch_id?: string | null }>(
+      "app://close-requested",
+      (ev) => cb(ev.payload)
+    ),
 };

@@ -207,6 +207,16 @@ pub struct PipelineConfig {
     /// Optional series context JSON file path (used by translation stage).
     #[serde(default)]
     pub series_context_path: Option<PathBuf>,
+    /// Optional explicit SQLite database path for series memory retrieval (Task 015 frozen batch snapshots).
+    #[serde(default)]
+    pub memory_db_path: Option<PathBuf>,
+    /// Optional page id recorded in the immutable ContextSnapshot (Task 015 batch page identity).
+    #[serde(default)]
+    pub memory_page_id: Option<String>,
+    /// When true, retrieval uses explicitly approved reduced context (glossary + characters only;
+    /// no translation-memory, story-summary, or story-fact injection).
+    #[serde(default)]
+    pub memory_reduced_context: bool,
     pub detection: DetectionConfig,
     pub segmentation: SegmentationConfig,
     pub ocr: OcrConfig,
@@ -350,6 +360,9 @@ impl PipelineConfig {
             chapter_id: None,
             glossary_path: None,
             series_context_path: None,
+            memory_db_path: None,
+            memory_page_id: None,
+            memory_reduced_context: false,
             detection: det,
             segmentation: seg,
             ocr,

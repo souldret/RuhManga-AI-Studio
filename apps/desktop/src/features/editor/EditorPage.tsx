@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef } from "react";
 import {
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
   Download,
   FolderOpen,
   Keyboard,
@@ -16,6 +18,7 @@ import { tauriApi } from "../../services/tauriApi";
 import { useDesktopStore } from "../../stores/useDesktopStore";
 import type { InspectorTabId } from "../../types/editor";
 import { fileBasename, jobStatusBadgeClass, jobStatusLabel } from "../../utils/format";
+import { useBatchStore } from "../batch/stores/useBatchStore";
 import { EditorCanvas } from "./canvas/EditorCanvas";
 import { EditorToolbar } from "./panels/EditorToolbar";
 import { LayerPanel } from "./panels/LayerPanel";
@@ -76,6 +79,10 @@ export function EditorPage() {
   const saveNow = useEditorStore((s) => s.saveNow);
   const validateNow = useEditorStore((s) => s.validateNow);
   const exportEditedImage = useEditorStore((s) => s.exportEditedImage);
+
+  const editorNav = useBatchStore((s) => s.editorNavigation);
+  const openBatchPageInEditor = useBatchStore((s) => s.openBatchPageInEditor);
+  const releaseActiveEditorPageLock = useBatchStore((s) => s.releaseActiveEditorPageLock);
 
   const exposeFitFn = useCallback((fn: (mode: "fit" | "fit_width" | "actual") => void) => {
     fitFnRef.current = fn;
@@ -243,6 +250,90 @@ export function EditorPage() {
 
   return (
     <div className="editor-workspace">
+      {/* Chapter Batch Page Navigation Bar (Task 015) */}
+      {editorNav && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 6,
+            padding: "5px 10px",
+            background: "rgba(139, 92, 246, 0.12)",
+            borderBottom: "1px solid var(--border)",
+            fontSize: 11.5,
+            flexWrap: "wrap",
+          }}
+        >
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={() => {
+              void releaseActiveEditorPageLock();
+              setScreen("batch");
+            }}
+          >
+            <ArrowLeft size={12} /> Bölüme Dön ({editorNav.chapter_label})
+          </button>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={!editorNav.previous_task_id}
+            onClick={() =>
+              editorNav.previous_task_id && void openBatchPageInEditor(editorNav.previous_task_id)
+            }
+          >
+            <ChevronLeft size={12} /> Önceki Sayfa
+          </button>
+          <select
+            className="input"
+            style={{ fontSize: 11.5, padding: "2px 6px", height: 26 }}
+            value={editorNav.current_task_id}
+            onChange={(e) => void openBatchPageInEditor(e.target.value)}
+          >
+            {editorNav.pages.map((p) => (
+              <option key={p.task_id} value={p.task_id}>
+                Sayfa #{p.page_order} — {p.file_name}
+                {p.review_required ? " [İnceleme]" : ""}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="btn btn-sm"
+            disabled={!editorNav.next_task_id}
+            onClick={() =>
+              editorNav.next_task_id && void openBatchPageInEditor(editorNav.next_task_id)
+            }
+          >
+            Sonraki Sayfa <ChevronRight size={12} />
+          </button>
+          <span style={{ marginLeft: "auto", display: "flex", gap: 6 }}>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={!editorNav.previous_review_task_id}
+              onClick={() =>
+                editorNav.previous_review_task_id &&
+                void openBatchPageInEditor(editorNav.previous_review_task_id)
+              }
+            >
+              Önceki İnceleme
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={!editorNav.next_review_task_id}
+              onClick={() =>
+                editorNav.next_review_task_id &&
+                void openBatchPageInEditor(editorNav.next_review_task_id)
+              }
+            >
+              Sonraki İnceleme
+            </button>
+          </span>
+        </div>
+      )}
+
       {/* Compact Top Editor Bar */}
       <header className="editor-topbar">
         <div className="editor-topbar-group">

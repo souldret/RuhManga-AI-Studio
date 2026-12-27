@@ -19,8 +19,9 @@ This roadmap outlines the planned incremental phases of RuhManga AI Studio. Deve
 | **Task 011** | Advanced GPU/memory optimization, hardware telemetry, dynamic resource budgets, GPU/CPU scheduler, model lifecycle, OOM recovery, standalone isolated `ruhmanga-vision-worker` OS process with audited Windows Job Objects, GUI-ready `StudioBackendController`, and verified before/after + 10-page stability benchmarks | **Completed** |
 | **Task 012** | Professional native Windows x64 desktop application (`ruhmanga-desktop`: Tauri 2 + React 19 + TypeScript + Vite + Zustand), 8 real Turkish studio screens, 4-mode comparison viewport, custom `ruhmanga-preview://` protocol, Model Center, Font Library with real Rust Turkish preview, live telemetry, safe shutdown, real E2E translation, and 12 live screenshots | **Completed** |
 | **Task 013** | Professional interactive manga editor (`ruhmanga-editor` + Konva.js + React Konva): non-destructive revisioned documents, pixel mask painting & protection, clone stamp, isolated region OCR/retranslation/LaMa cleaning, bounded undo/redo, autosave crash recovery, long-webtoon viewport tiling, authoritative Rust compositor & lossless export | **Completed** |
-| **Task 014** | Persistent series memory & SQLite storage (`ruhmanga-storage` + `ruhmanga-memory`): bundled SQLite `3.55.0` WAL/FK/FTS5/Online Backup, series/chapter/page hierarchy, character/alias/relationship DB, multi-scope locked glossary, human-approved TM, story summaries/facts, human-gated AI suggestions & conflict resolution, spoiler-aware retrieval, immutable context snapshots, granular cache invalidation, CLI + 45 Tauri commands + 8-tab Turkish UI + 100k benchmarks & real LLM A/B/C/D proof | **Completed (Current)** |
-| **Tasks 015–019** | Multi-chapter batch queue, ZIP/CBZ/watermark export, and offline Windows x64 installer packaging | Planned |
+| **Task 014** | Persistent series memory & SQLite storage (`ruhmanga-storage` + `ruhmanga-memory`): bundled SQLite `3.55.0` WAL/FK/FTS5/Online Backup, series/chapter/page hierarchy, character/alias/relationship DB, multi-scope locked glossary, human-approved TM, story summaries/facts, human-gated AI suggestions & conflict resolution, spoiler-aware retrieval, immutable context snapshots, granular cache invalidation, CLI + 45 Tauri commands + 8-tab Turkish UI + 100k benchmarks & real LLM A/B/C/D proof | **Completed** |
+| **Task 015** | Advanced chapter batch processing (`ruhmanga-batch`): multi-image/folder/ZIP/CBZ import, strict archive security & ZIP bomb caps, natural sorting & non-float chapter chronology, SQLite migration `0005` persistent queue & lease claiming, frozen memory snapshots, crash recovery, chapter completeness validation, verified Folder/ZIP/CBZ export & Task 016 manifests, CLI `batch`/`chapter`, 39 Tauri IPC commands, Turkish `Toplu İşlemler` UI & Editor page navigation, real 2-chapter AI benchmark & 300-page stress test | **Completed (Current)** |
+| **Tasks 016–019** | Ruhmanga.net publishing integration, watermarking/end-page/site WebP profiles, advanced general AI QC, and offline Windows x64 installer packaging | Planned |
 
 ---
 
@@ -113,6 +114,12 @@ This roadmap outlines the planned incremental phases of RuhManga AI Studio. Deve
   - Bundled SQLite with `WAL`, `PRAGMA foreign_keys = ON`, FTS5, 4 transactional migrations, future-schema rejection, Online Backup API + SHA-256 verification + corrupted-DB offline recovery.
   - Strict series isolation, explicit integer `chronological_order`, spoiler-aware default retrieval, locked character/glossary protection, human-gated AI candidates, immutable `ContextSnapshotRecord`, granular entity-level invalidation, and zero generic SQL IPC commands.
 
-### Tasks 015–019 — Batch Engine, Packaging & Release Installer
+### Task 015 — Advanced Chapter Batch Processing, Archive Import & Persistent Job Queue (COMPLETED — 2026-12-27)
+- **Status**: `COMPLETED` (`ruhmanga-batch` + SQLite v5 + CLI `batch`/`chapter` + 39 Tauri IPC commands + Turkish `Toplu İşlemler` UI & Editor Page Navigation, real 2-chapter / 4-page multilingual AI benchmark `-15.17%` / `-75%` model loads, 300-page / 10-chapter synthetic stress test, verified ZIP/CBZ archives & Task 016 manifests).
 - **Acceptance Criteria**:
-  - Multi-chapter batch queue with crash-safe resume, ZIP/CBZ/watermark export, and offline Windows x64 installer packaging.
+  - Multi-image, recursive folder, ZIP, and CBZ import with strict archive security, bounded byte/ratio ZIP bomb protection, zero files created outside staging root, natural page ordering, non-float chapter chronology, duplicate warnings, and idempotent commit.
+  - Persistent SQLite queue with transactional lease claiming (`0` duplicate active claims), frozen Series Memory snapshots, pause/resume/cancel/crash recovery, editor lock & manual edit protection, chapter completeness validation, and post-write verified Folder/ZIP/CBZ export.
+
+### Tasks 016–019 — Publishing Integration, Advanced QC & Release Installer
+- **Acceptance Criteria**:
+  - Ruhmanga.net publishing workflow consuming Task 015 `ExportManifest`s, watermarking, end-page insertion, site-specific WebP profiles, general AI QC, and offline Windows x64 installer packaging.

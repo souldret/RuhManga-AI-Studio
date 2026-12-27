@@ -791,13 +791,20 @@ impl StageExecutor for IsolatedWorkerStageExecutor {
             && glossary.is_none()
             && series_ctx.is_none()
         {
-            let mem = ruhmanga_memory::MemoryService::open_default(ruhmanga_core::APP_VERSION)
-                .map_err(|e| {
-                    PipelineError::invalid_config(format!(
-                        "failed to open persistent series memory for `{sid}`: {e}"
-                    ))
-                    .with_stage(PipelineStage::Translate)
-                })?;
+            let mem = if let Some(ref db_path) = config.memory_db_path {
+                ruhmanga_memory::MemoryService::open_database_file(
+                    db_path,
+                    ruhmanga_core::APP_VERSION,
+                )
+            } else {
+                ruhmanga_memory::MemoryService::open_default(ruhmanga_core::APP_VERSION)
+            }
+            .map_err(|e| {
+                PipelineError::invalid_config(format!(
+                    "failed to open persistent series memory for `{sid}`: {e}"
+                ))
+                .with_stage(PipelineStage::Translate)
+            })?;
             let source_texts: Vec<String> = ocr_doc
                 .regions
                 .iter()
@@ -809,7 +816,7 @@ impl StageExecutor for IsolatedWorkerStageExecutor {
                     series_id: sid.clone(),
                     chapter_id: config.chapter_id.clone(),
                     chapter_order: None,
-                    page_id: None,
+                    page_id: config.memory_page_id.clone(),
                     source_language: ocr_doc.language.effective.clone(),
                     source_texts,
                     context_signature: String::new(),
@@ -817,9 +824,21 @@ impl StageExecutor for IsolatedWorkerStageExecutor {
                     allow_future_override: None,
                     include_glossary_override: None,
                     include_characters_override: None,
-                    include_tm_override: None,
-                    include_summaries_override: None,
-                    include_facts_override: None,
+                    include_tm_override: if config.memory_reduced_context {
+                        Some(false)
+                    } else {
+                        None
+                    },
+                    include_summaries_override: if config.memory_reduced_context {
+                        Some(false)
+                    } else {
+                        None
+                    },
+                    include_facts_override: if config.memory_reduced_context {
+                        Some(false)
+                    } else {
+                        None
+                    },
                 })
                 .map_err(|e| {
                     PipelineError::invalid_config(format!(

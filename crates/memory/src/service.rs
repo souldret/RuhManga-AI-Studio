@@ -51,6 +51,24 @@ impl MemoryService {
         Ok(Self::new(Arc::new(db)))
     }
 
+    /// Opens an existing SQLite database file directly (used by frozen batch memory snapshots
+    /// so a running batch reads an immutable point-in-time copy of series memory).
+    pub fn open_database_file(db_path: &Path, app_version: &str) -> MemoryResult<Self> {
+        let backups_dir = db_path
+            .parent()
+            .map(|parent| parent.join("backups"))
+            .unwrap_or_else(|| Path::new("backups").to_path_buf());
+        let db = StorageDatabase::open(StorageConfig {
+            db_path: db_path.to_path_buf(),
+            backups_dir,
+            busy_timeout_ms: ruhmanga_storage::DEFAULT_BUSY_TIMEOUT_MS,
+            prefer_wal: true,
+            backup_retention: 2,
+            app_version: app_version.to_owned(),
+        })?;
+        Ok(Self::new(Arc::new(db)))
+    }
+
     #[must_use]
     pub fn database(&self) -> &Arc<StorageDatabase> {
         &self.db
