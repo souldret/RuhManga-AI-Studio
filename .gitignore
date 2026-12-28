@@ -93,3 +93,6 @@ logs/
 database/
 backups/
 /batch/
+/publication/
+/quality/
+/.temp/

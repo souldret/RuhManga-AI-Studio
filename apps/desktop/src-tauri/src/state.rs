@@ -35,6 +35,8 @@ use ruhmanga_pipeline::{
     StudioBackendController, WorkerSupervisorSnapshot, resolve_vision_worker_executable,
     write_bytes_atomically,
 };
+use ruhmanga_publication::{PublicationService, PublicationWorkspacePaths};
+use ruhmanga_quality::{QualityService, QualityWorkspacePaths};
 use ruhmanga_resources::{
     ExtendedHardwareInfo, HardwareRecommendation, LifecycleStatistics, MemoryPressureLevel,
     PerformanceDiagnosticsSnapshot, ResourceBudget, TelemetrySample,
@@ -78,6 +80,8 @@ pub struct AppCapabilities {
     pub manual_visual_editor: bool,
     pub series_glossary_database: bool,
     pub batch_chapter_zip_export: bool,
+    pub publication_pipeline: bool,
+    pub quality_assurance: bool,
     pub single_page_translation: bool,
     pub model_management: bool,
     pub font_management: bool,
@@ -306,6 +310,8 @@ pub struct DesktopAppState {
     pub editor: Arc<EditorService>,
     pub memory: Arc<MemoryService>,
     pub batch: Arc<BatchService>,
+    pub publication: Arc<PublicationService>,
+    pub quality: Arc<QualityService>,
     active_job: Mutex<Option<ActiveJobRecord>>,
     active_batch_id: Mutex<Option<String>>,
     active_downloads: Mutex<HashMap<String, Arc<AtomicBool>>>,
@@ -388,6 +394,25 @@ impl DesktopAppState {
         )
         .map_err(|e| DesktopError::from_batch(&e))?;
         let batch = Arc::new(batch_svc);
+        let pub_paths = PublicationWorkspacePaths::under_root(
+            &batch_workspace_root,
+            Some(paths.jobs_dir.clone()),
+        );
+        let pub_svc = PublicationService::new(Arc::clone(memory.database()), pub_paths)
+            .map_err(|e| DesktopError::from_publication(&e))?;
+        let publication = Arc::new(pub_svc);
+        let quality_paths =
+            QualityWorkspacePaths::under_root(&batch_workspace_root, paths.jobs_dir.clone());
+        let quality_svc = QualityService::new(
+            Arc::clone(memory.database()),
+            Arc::clone(&memory),
+            Arc::clone(&editor),
+            Some(Arc::clone(&publication)),
+            quality_paths,
+            Some(paths.models_dir.clone()),
+        )
+        .map_err(|e| DesktopError::from_quality(&e))?;
+        let quality = Arc::new(quality_svc);
 
         Ok(Self {
             paths,
@@ -403,6 +428,8 @@ impl DesktopAppState {
             editor,
             memory,
             batch,
+            publication,
+            quality,
             active_job: Mutex::new(None),
             active_batch_id: Mutex::new(None),
             active_downloads: Mutex::new(HashMap::new()),
@@ -430,6 +457,8 @@ impl DesktopAppState {
             manual_visual_editor: true,
             series_glossary_database: true,
             batch_chapter_zip_export: true,
+            publication_pipeline: true,
+            quality_assurance: true,
             single_page_translation: true,
             model_management: true,
             font_management: true,

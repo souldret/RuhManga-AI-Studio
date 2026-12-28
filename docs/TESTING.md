@@ -120,3 +120,22 @@ No development task is considered `COMPLETED` until all applicable gates pass:
   - `real_multichapter_ai_batch_vs_standalone_benchmark` (`#[ignore]`): real 2-chapter / 4-page multilingual offline AI benchmark comparing cold Standalone vs warm Batch with frozen SQLite Series Memory snapshot and verified ZIP/CBZ exports (`outputs/task015_review/real_batch_vs_standalone_benchmark.json`).
 - **`apps/desktop/src-tauri/tests/desktop_backend_tests.rs`**: `desktop_batch_service_import_queue_editor_lock_and_safe_shutdown`.
 - **`apps/desktop/src/features/batch/__tests__/batchUi.test.tsx`**: 4 Vitest + RTL tests covering Turkish Batch UI empty state, interrupted recovery banner, `BatchConfigPanel`, and 3-option `ShutdownModal` (`20/20` total frontend tests passing).
+
+## Task 016 — Publication Pipeline Test Coverage
+
+- **Unit tests (`ruhmanga-publication --lib`, 31 tests)**: Profile validation & precedence, filename sanitization & collision dedup, Lanczos3 resize & upscale policy, `libwebp` lossless/lossy WebP + PNG + JPEG + adaptive bounded search + strict size limits, PSNR/SSIM & lossless pixel equality, premultiplied-alpha PNG & Turkish `ruhmanga.net` text watermark rendering, collision-aware automatic placement & deterministic distribution, `1080×50,000` encoder-aware slicing & lossless reassembly, and `AppendToLastPage` pixel preservation.
+- **Integration & security tests (`crates/publication/tests/publication_tests.rs`, 4 comprehensive suites covering Scenarios 1–12)**: Normal publication + verified ZIP, watermark swap without double-watermarking & source/master SHA-256 invariance, asset dedup & in-use delete protection, webtoon slicing + chapter-start/end assets, interrupted checkpoint recovery, editor-revision stale invalidation, seasonal templates, incomplete chapter blocking, batch publication, path-traversal rejection, output-alias blocking, credential redaction, no-plaintext credential store, HTTPS/origin policy, and isolated mock website adapter (auth fail, timeout, cancel, draft-first, duplicate block).
+- **Desktop UI tests (`apps/desktop/src/features/publication/__tests__/publicationUi.test.tsx`, 4 Vitest + RTL tests)**: All 7 Turkish tabs, PNG lossless quality-slider disabling, honest `Yapılandırılmadı` Site Bağlantısı view, and profile/history rendering (`24/24` total desktop tests).
+
+## Task 017 — Quality Assurance Engine Test Coverage
+
+- **SQLite Migration `0007` (`crates/storage/tests/storage_tests.rs`, `3/3` passing)**: Verifies `LATEST_SCHEMA_VERSION == 7`, all 9 quality tables, FK/UNIQUE constraints, FTS5 sync, and online backup/restore compatibility.
+- **Core QA Integration Suite (`crates/quality/tests/quality_tests.rs`, `6/6` passing)**:
+  - Rule catalog immutability (mandatory rules reject disabling) and offline `self-test` verification.
+  - Detection missed-text heuristic, bounding-box edge/overlap, and Segmentation empty/excessive/artwork checks.
+  - OCR Unicode NFC grapheme CER (exact/sub/del/empty-ref) + punctuation/noise checks, Translation numbers/placeholders/Turkish casing/script-leak, and Series Memory locked glossary (`ApprovalStatus::Locked`) + character consistency checks.
+  - Cleaner exact pixel integrity (`outside_mask_changed == 0`) + RGBA pixel difference heatmap PNG generation, Typesetting live Rust Cosmic Text overflow/glyph/collision/WCAG contrast checks.
+  - Publication missing page, watermark collision, and corrupted ZIP archive detection.
+  - Controlled auto-correction lifecycle: `SuggestOnly` default, stale revision rejection, locked/manual edit protection, deterministic Critical non-bypassability (`FalsePositive` / `AcceptedWithWarning` rejected), automatic Task 013 Undo rollback, incremental `FontChanged` cache hits, and restart persistence in SQLite.
+- **Release Benchmark & Real Chapter QA Harness (`crates/quality/examples/task017_benchmark.rs`)**: Measures 8-category controlled TP/FP/TN/FN/Precision/Recall/F1, Correction A/B/C/D comparison, `1..100` region Fast/Balanced/Deep throughput, incremental `FontChanged` recheck, and real `Chapter_101` & `Chapter_102` QA + verified ZIP/JSON/CSV/HTML report exports.
+- **Desktop Quality UI Tests (`apps/desktop/src/features/quality/__tests__/qualityUi.test.tsx`, 4 Vitest + RTL tests)**: Covers Turkish `Kalite Kontrol` tabs, honest `Kullanılamıyor` semantic evaluator badge, non-bypassable Critical review guard, and issue filtering/evidence inspection (`28/28` total desktop tests).

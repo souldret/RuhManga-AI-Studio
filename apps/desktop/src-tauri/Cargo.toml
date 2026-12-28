@@ -30,6 +30,8 @@ ruhmanga-memory = { path = "../../../crates/memory" }
 ruhmanga-models = { path = "../../../crates/models" }
 ruhmanga-ocr = { path = "../../../crates/ocr", default-features = false }
 ruhmanga-pipeline = { path = "../../../crates/pipeline" }
+ruhmanga-publication = { path = "../../../crates/publication" }
+ruhmanga-quality = { path = "../../../crates/quality" }
 ruhmanga-resources = { path = "../../../crates/resources" }
 ruhmanga-storage = { path = "../../../crates/storage" }
 ruhmanga-translation = { path = "../../../crates/translation" }

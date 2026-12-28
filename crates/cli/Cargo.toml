@@ -22,12 +22,15 @@ ruhmanga-batch = { path = "../batch" }
 ruhmanga-cleaner = { path = "../cleaner", default-features = false }
 ruhmanga-core = { path = "../core" }
 ruhmanga-detection = { path = "../detection", default-features = false }
+ruhmanga-editor = { path = "../editor" }
 ruhmanga-image = { path = "../image" }
 ruhmanga-inference = { path = "../inference", default-features = false }
 ruhmanga-memory = { path = "../memory" }
 ruhmanga-models = { path = "../models" }
 ruhmanga-ocr = { path = "../ocr", default-features = false }
 ruhmanga-pipeline = { path = "../pipeline", default-features = false }
+ruhmanga-publication = { path = "../publication" }
+ruhmanga-quality = { path = "../quality" }
 ruhmanga-resources = { path = "../resources" }
 ruhmanga-segmentation = { path = "../segmentation", default-features = false }
 ruhmanga-storage = { path = "../storage" }

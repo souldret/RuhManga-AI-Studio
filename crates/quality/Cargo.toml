@@ -1,0 +1,39 @@
+[package]
+name = "ruhmanga-quality"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Centralized Quality Assurance Engine, AI-Assisted Translation Verification, Visual Defect Detection, Controlled Auto-Correction, and Publication Quality Gates for RuhManga AI Studio."
+
+[dependencies]
+ruhmanga-batch = { path = "../batch" }
+ruhmanga-cleaner = { path = "../cleaner", default-features = false }
+ruhmanga-core = { path = "../core" }
+ruhmanga-detection = { path = "../detection", default-features = false }
+ruhmanga-editor = { path = "../editor" }
+ruhmanga-image = { path = "../image" }
+ruhmanga-memory = { path = "../memory" }
+ruhmanga-models = { path = "../models" }
+ruhmanga-ocr = { path = "../ocr", default-features = false }
+ruhmanga-pipeline = { path = "../pipeline", default-features = false }
+ruhmanga-publication = { path = "../publication" }
+ruhmanga-resources = { path = "../resources" }
+ruhmanga-segmentation = { path = "../segmentation", default-features = false }
+ruhmanga-storage = { path = "../storage" }
+ruhmanga-translation = { path = "../translation" }
+ruhmanga-typesetting = { path = "../typesetting" }
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+unicode-normalization.workspace = true
+unicode-segmentation.workspace = true
+zip.workspace = true
+
+[lints]
+workspace = true

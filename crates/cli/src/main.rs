@@ -6,6 +6,8 @@ mod memory_cmd;
 mod models_detect;
 mod ocr_cmd;
 mod pipeline_cmd;
+mod publication_cmd;
+mod quality_cmd;
 mod resources_cmd;
 mod segmentation_cmd;
 mod translation_cmd;
@@ -31,6 +33,8 @@ use pipeline_cmd::{
     JobsCommands, PipelineCommands, RunArgs, handle_jobs_command, handle_pipeline_command,
     handle_run_command,
 };
+use publication_cmd::{PublicationCommands, handle_publication_command};
+use quality_cmd::{QualityCommands, handle_quality_command};
 use resources_cmd::{
     HardwareCommands, ResourcesCommands, WorkersCommands, handle_hardware_command,
     handle_resources_command, handle_workers_command,
@@ -286,6 +290,16 @@ enum Commands {
     Chapter {
         #[command(subcommand)]
         command: ChapterCommands,
+    },
+    /// Non-destructive publication pipeline: profiles, branding assets, watermarking, WebP/PNG/JPEG optimization, and verified ZIP export (Task 016).
+    Publication {
+        #[command(subcommand)]
+        command: PublicationCommands,
+    },
+    /// Centralized Quality Assurance Engine: profiles, stage/chapter/publication checks, issues, recheck, reports, quality gates, and self-test (Task 017).
+    Quality {
+        #[command(subcommand)]
+        command: QualityCommands,
     },
 }
 
@@ -750,6 +764,8 @@ fn main() -> ExitCode {
             handle_batch_command(&runtime_config, cli.models_dir, command)
         }
         Commands::Chapter { command } => handle_chapter_command(command),
+        Commands::Publication { command } => handle_publication_command(command),
+        Commands::Quality { command } => handle_quality_command(command, cli.models_dir),
     }
 }
 

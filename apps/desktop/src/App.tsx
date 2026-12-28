@@ -9,8 +9,10 @@ import {
   Layers,
   LayoutDashboard,
   PenTool,
+  Send,
   Settings,
   ShieldAlert,
+  ShieldCheck,
   Type,
   X,
 } from "lucide-react";
@@ -24,6 +26,12 @@ import { editorApi } from "./features/editor/services/editorApi";
 import { useEditorStore } from "./features/editor/stores/useEditorStore";
 import { SeriesPage } from "./features/memory/SeriesPage";
 import { useMemoryStore } from "./features/memory/stores/useMemoryStore";
+import { PublicationPage } from "./features/publication/PublicationPage";
+import { publicationApi } from "./features/publication/services/publicationApi";
+import { usePublicationStore } from "./features/publication/stores/usePublicationStore";
+import { QualityPage } from "./features/quality/QualityPage";
+import { qualityApi } from "./features/quality/services/qualityApi";
+import { useQualityStore } from "./features/quality/stores/useQualityStore";
 import { DiagnosticsPage } from "./pages/DiagnosticsPage";
 import { FontsPage } from "./pages/FontsPage";
 import { HistoryPage } from "./pages/HistoryPage";
@@ -44,6 +52,8 @@ const NAV_ITEMS: Array<{ id: ScreenId; label: string; icon: typeof LayoutDashboa
   { id: "studio", label: "Çeviri Stüdyosu", icon: ImageIcon },
   { id: "editor", label: "Görsel Editör", icon: PenTool },
   { id: "batch", label: "Toplu İşlemler", icon: FolderKanban },
+  { id: "publication", label: "Yayın Merkezi", icon: Send },
+  { id: "quality", label: "Kalite Kontrol", icon: ShieldCheck },
   { id: "series", label: "Seri Kütüphanesi", icon: BookMarked },
   { id: "history", label: "İşlem Geçmişi", icon: History },
   { id: "models", label: "Model Merkezi", icon: Layers },
@@ -138,6 +148,18 @@ export function App() {
         editorApi.listenAiCandidate((evt) => useEditorStore.getState().handleAiEvent(evt)),
         batchApi.listenBatchEvent((evt) => useBatchStore.getState().handleBatchEvent(evt)),
         batchApi.listenBatchFinished((evt) => useBatchStore.getState().handleBatchFinished(evt)),
+        publicationApi.listenPublicationEvent((evt) =>
+          usePublicationStore.getState().handlePublicationEvent(evt)
+        ),
+        publicationApi.listenPublicationFinished((evt) =>
+          usePublicationStore.getState().handlePublicationFinished(evt)
+        ),
+        qualityApi.listenQualityEvent((evt) =>
+          useQualityStore.getState().handleQualityEvent(evt)
+        ),
+        qualityApi.listenQualityFinished((evt) =>
+          useQualityStore.getState().handleQualityFinished(evt)
+        ),
         getCurrentWebview().onDragDropEvent((event) => {
           if (event.payload.type === "enter" || event.payload.type === "over") {
             setIsDragActive(true);
@@ -220,6 +242,8 @@ export function App() {
         {screen === "studio" && <StudioPage isDragActive={isDragActive} />}
         {screen === "editor" && <EditorPage />}
         {screen === "batch" && <BatchPage />}
+        {screen === "publication" && <PublicationPage />}
+        {screen === "quality" && <QualityPage />}
         {screen === "series" && <SeriesPage />}
         {screen === "history" && <HistoryPage />}
         {screen === "models" && <ModelsPage />}

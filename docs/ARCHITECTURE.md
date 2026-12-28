@@ -181,3 +181,19 @@ Two new runtime-independent crates extend the workspace to 19 crates:
 - **`ruhmanga-storage` (`crates/storage`)**: Bundled SQLite `3.55.0` (`rusqlite 0.44.0`, `MIT`, `unsafe_code = "forbid"`) located at `<LocalAppData>/RuhManga AI Studio/database/studio.sqlite3` with `WAL`, `PRAGMA foreign_keys = ON`, `synchronous = FULL`, 4 transactional migrations, FTS5 multilingual indexes, and SQLite Online Backup API + verified restore.
 - **`ruhmanga-memory` (`crates/memory`)**: Series/Chapter/Page management with explicit integer `chronological_order`, Character DB (aliases, ambiguity detection, chapter-scoped relationships), Multi-scope Glossary (`Locked > Chapter > Series > Global`), Human-Approved Translation Memory (separate from Task 007 cache), Story Memory (summaries, facts, human-gated candidates, conflicts), Spoiler-Aware Token-Budgeted Retrieval, immutable `ContextSnapshotRecord`, and granular entity-level stale invalidation.
 - Integrated seamlessly into `ruhmanga-pipeline` (optional `series_id`/`chapter_id`, 100% standalone-compatible), `ruhmanga-cli` (`series`, `glossary`, `memory`, `database`), and `ruhmanga-desktop` (45 typed IPC commands, zero generic SQL, 8-tab Turkish Series UI, Context Inspector, Studio selector, and Editor Memory panel).
+
+## Task 016 — Publication Pipeline Layer (`ruhmanga-publication`)
+
+Added `crates/publication/` (workspace crate #21) and SQLite Migration `0006_publication_pipeline.sql` (`schema v6`):
+- **Non-Destructive Layering**: `Original Source -> Translated Master -> Publication Output`, never mutating upstream artifacts and never initializing AI models or vision workers.
+- **Reused Engines**: Uses `ruhmanga-image` (decode/resize/limits), `ruhmanga-typesetting` (Turkish text watermarks via `cosmic-text`/`tiny-skia`), `ruhmanga-batch` (chapter/page queries & completeness validation), `ruhmanga-storage` (SQLite persistence), and `webp 0.3.1` (`libwebp-sys 0.9.6`) for real lossy and lossless WebP encoding.
+- **Desktop & CLI**: Exposed via `ruhmanga publication ...`, 27 typed Tauri IPC commands in `apps/desktop/src-tauri/src/publication_bridge.rs`, and the 7-tab Turkish `Yayın Merkezi` screen (`apps/desktop/src/features/publication/`).
+- **Website Boundary**: `WebsiteAdapter` trait defaults cleanly to `LocalExportOnlyAdapter` until official `ruhmanga.net` API documentation is provided. See `docs/PUBLICATION_ENGINE.md` and `docs/WEBSITE_INTEGRATION.md`.
+
+## Task 017 — Centralized Quality Assurance Layer (`ruhmanga-quality`)
+
+Added `crates/quality/` (workspace crate #22, `#![forbid(unsafe_code)]`, zero direct ONNX Runtime loading, zero frontend dependencies) and SQLite Migration `0007_quality_assurance.sql` (`schema v7`):
+- **Cross-Stage Inspection & Epistemic Rigor**: Consumes versioned outputs across `ruhmanga-detection`, `ruhmanga-segmentation`, `ruhmanga-ocr`, `ruhmanga-translation`, `ruhmanga-cleaner`, `ruhmanga-typesetting`, `ruhmanga-editor`, `ruhmanga-memory`, `ruhmanga-batch`, and `ruhmanga-publication`, strictly separating `QualitySeverity`, `EvidenceKind`, and `CheckExecutionStatus` (`Unavailable`/`Skipped` never masquerade as `Passed`).
+- **Safe Correction & Editor Coupling**: Operates in `SuggestOnly` mode by default, rejects stale editor revisions, preserves locked/manual edits, caps automatic attempts at `2`, and rolls back automatically via Task 013 Editor Undo if any new Critical issue appears.
+- **Publication Quality Gate**: `PublicationQualityGateAdapter` plugs directly into `PublicationService::prepare_publication` so unresolved deterministic Critical issues block publication and cannot be bypassed via `FalsePositive` or `AcceptedWithWarning`.
+- **Desktop & CLI**: Exposed via `ruhmanga quality ...`, 23 typed Tauri IPC commands (`apps/desktop/src-tauri/src/quality_bridge.rs`), the Turkish `Kalite Kontrol` desktop center (`apps/desktop/src/features/quality/`), and the embedded Editor Quality bar. See `docs/QUALITY_ENGINE.md`.

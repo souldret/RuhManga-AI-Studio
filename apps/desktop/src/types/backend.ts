@@ -3,6 +3,8 @@ export type ScreenId =
   | "studio"
   | "editor"
   | "batch"
+  | "publication"
+  | "quality"
   | "series"
   | "history"
   | "models"

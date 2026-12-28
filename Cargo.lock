@@ -490,6 +490,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7739e4728d64ba8d226aaa7b43327ae0f9c96845bd55e846e2611132900b3be4"
 dependencies = [
  "find-msvc-tools",
+ "jobserver",
+ "libc",
  "shlex",
 ]
 
@@ -2064,6 +2066,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "jobserver"
+version = "0.1.36"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a1cd2b3c7d559deea925c21c9ec750b70fccb124d77d9d66bdaad54796a61be2"
+dependencies = [
+ "getrandom 0.4.4",
+ "libc",
+]
+
+[[package]]
 name = "js-sys"
 version = "0.3.108"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2182,6 +2194,16 @@ dependencies = [
  "cc",
  "pkg-config",
  "vcpkg",
+]
+
+[[package]]
+name = "libwebp-sys"
+version = "0.9.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54cd30df7c7165ce74a456e4ca9732c603e8dc5e60784558c1c6dc047f876733"
+dependencies = [
+ "cc",
+ "glob",
 ]
 
 [[package]]
@@ -3396,12 +3418,15 @@ dependencies = [
  "ruhmanga-cleaner",
  "ruhmanga-core",
  "ruhmanga-detection",
+ "ruhmanga-editor",
  "ruhmanga-image",
  "ruhmanga-inference",
  "ruhmanga-memory",
  "ruhmanga-models",
  "ruhmanga-ocr",
  "ruhmanga-pipeline",
+ "ruhmanga-publication",
+ "ruhmanga-quality",
  "ruhmanga-resources",
  "ruhmanga-segmentation",
  "ruhmanga-storage",
@@ -3437,6 +3462,8 @@ dependencies = [
  "ruhmanga-models",
  "ruhmanga-ocr",
  "ruhmanga-pipeline",
+ "ruhmanga-publication",
+ "ruhmanga-quality",
  "ruhmanga-resources",
  "ruhmanga-storage",
  "ruhmanga-translation",
@@ -3588,6 +3615,56 @@ dependencies = [
  "sha2",
  "thiserror 2.0.24",
  "tracing",
+]
+
+[[package]]
+name = "ruhmanga-publication"
+version = "0.1.0"
+dependencies = [
+ "image",
+ "ruhmanga-batch",
+ "ruhmanga-image",
+ "ruhmanga-storage",
+ "ruhmanga-typesetting",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.24",
+ "tiny-skia",
+ "tracing",
+ "webp",
+ "zip",
+]
+
+[[package]]
+name = "ruhmanga-quality"
+version = "0.1.0"
+dependencies = [
+ "ruhmanga-batch",
+ "ruhmanga-cleaner",
+ "ruhmanga-core",
+ "ruhmanga-detection",
+ "ruhmanga-editor",
+ "ruhmanga-image",
+ "ruhmanga-memory",
+ "ruhmanga-models",
+ "ruhmanga-ocr",
+ "ruhmanga-pipeline",
+ "ruhmanga-publication",
+ "ruhmanga-resources",
+ "ruhmanga-segmentation",
+ "ruhmanga-storage",
+ "ruhmanga-translation",
+ "ruhmanga-typesetting",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.24",
+ "tracing",
+ "unicode-normalization",
+ "unicode-segmentation",
+ "zip",
 ]
 
 [[package]]
@@ -5384,6 +5461,15 @@ dependencies = [
  "pkg-config",
  "soup3-sys",
  "system-deps 9.0.1",
+]
+
+[[package]]
+name = "webp"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c071456adef4aca59bf6a583c46b90ff5eb0b4f758fc347cea81290288f37ce1"
+dependencies = [
+ "libwebp-sys",
 ]
 
 [[package]]

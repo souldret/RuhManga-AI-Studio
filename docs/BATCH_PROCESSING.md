@@ -44,3 +44,7 @@ Desktop UI (Toplu İşlemler) / CLI (`ruhmanga batch`, `ruhmanga chapter`)
 - RAR, CBR, 7z, and password-protected/encrypted archives are intentionally rejected rather than partially supported.
 - Live pause/cancel across separate CLI OS processes is not claimed; CLI runs cooperatively in-process while the Desktop app provides live Pause/Resume/Cancel via its shared `BatchService` cancellation tokens.
 - Watermarking, end-page insertion, site-specific WebP compression profiles, and Ruhmanga.net publishing are out of scope for Task 015 and reserved for Task 016.
+
+## Task 016 — Multi-Chapter Publication Integration
+
+`PublicationService::prepare_batch_publication` iterates over completed chapters in a Task 015 batch, builds versioned `PublicationPlan`s from verified translated masters, prepares checkpointed outputs with bounded concurrency, and exports clean per-chapter ZIP/Folder publication packages without re-running AI translation or touching batch staging files.

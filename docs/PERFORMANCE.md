@@ -228,3 +228,20 @@ See [MEMORY_BENCHMARKS.md](MEMORY_BENCHMARKS.md) for full tables.
 - **Synthetic 300-Page / 10-Chapter SQLite Queue & Export Stress (`real_ai_inference = false`)**:
   - Scan & natural sort: `257.25 ms`; idempotent commit: `1,755.78 ms`; 300-page transactional claim/checkpoint/complete loop: `14,287.89 ms`; 10 verified ZIP archives (`Stored` vs `Deflate`): `1,084.50 ms` vs `1,101.56 ms`; SQLite DB `2.12 MiB` (`WAL` `3.97 MiB`).
 See [BATCH_BENCHMARKS.md](BATCH_BENCHMARKS.md) for full tables.
+
+## Task 016 — Publication Pipeline Release Benchmarks (`libwebp` + Verified ZIP)
+
+Measured on Windows 11 Pro x64 (Ryzen 5 5500, 15.87 GiB RAM, `cargo run --release -p ruhmanga-publication --example task016_benchmark`):
+- **Real Translated Chapters (`Chapter_101` & `Chapter_102` with Turkish `ruhmanga.net` watermark + chapter-end page + verified ZIP)**: `183 ms` (`60,607 B -> 47,782 B`, `-21.16%`) and `175 ms` (`69,435 B -> 51,422 B`, `-25.94%`), `0` AI models initialized.
+- **300-Page Chapter Stress (`800×1200` WebP q85 + decode/SSIM verify)**: `24.43 s` (`81.45 ms/page`, flat linear scaling from `10 -> 300` pages).
+- **Long Webtoon `1080×50,000` (`54M px`) Encoder-Aware Slicing + 5 WebP q85 Slices**: `5.01 s`, `~349 MiB` Working Set, `0` dropped/duplicated pixels.
+- Full format comparison matrices (`PNG`, `Optimized PNG`, `Lossless WebP`, `WebP q75..95`, `JPEG q85`) are recorded in `docs/PUBLICATION_BENCHMARKS.md`.
+
+## Task 017 — Quality Assurance Engine Release Benchmarks (`ruhmanga-quality`)
+
+Measured on Windows 11 Pro x64 (Ryzen 5 5500, 15.87 GiB RAM, `cargo run --release -p ruhmanga-quality --example task017_benchmark`):
+- **Deterministic Rule Evaluation (`Fast` / `Balanced` / `Deep`, `0` AI model loads)**: `1` region `0.012–0.035 ms`, `10` regions `0.054–0.064 ms`, `50` regions `0.219–0.276 ms`, `100` regions **`0.399–0.531 ms`**.
+- **Incremental `ChangeScope::FontChanged` Recheck**: **`26.20 ms`** (including SQLite persistence + live Rust typesetting check) with **`3` cache hits** (upstream Detection/Segmentation/OCR/Translation skipped).
+- **Controlled Correction A/B/C/D Modes**: Mode A `26.68 ms`, Mode B (`SuggestOnly`) `24.66 ms`, Mode C (candidate proposal) `2.46 ms`, Mode D (approved correction + recheck) `81.23 ms`, `100%` manual edit preservation, `0` unauthorized pixel changes.
+- **Controlled 8-Category Defect Precision / Recall / F1**: Detection `0.923 / 1.000 / 0.960`, OCR `1.000 / 0.900 / 0.947`, Translation `1.000 / 0.917 / 0.957`, Segmentation / Terminology / Cleaner / Typesetting / Publication `1.000 / 1.000 / 1.000`.
+- Full tables, real FP/FN examples, CER fixtures, and real `Chapter_101`/`Chapter_102` QA results are recorded in [QUALITY_BENCHMARKS.md](QUALITY_BENCHMARKS.md).

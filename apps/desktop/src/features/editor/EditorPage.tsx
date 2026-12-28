@@ -19,6 +19,7 @@ import { useDesktopStore } from "../../stores/useDesktopStore";
 import type { InspectorTabId } from "../../types/editor";
 import { fileBasename, jobStatusBadgeClass, jobStatusLabel } from "../../utils/format";
 import { useBatchStore } from "../batch/stores/useBatchStore";
+import { useQualityStore } from "../quality/stores/useQualityStore";
 import { EditorCanvas } from "./canvas/EditorCanvas";
 import { EditorToolbar } from "./panels/EditorToolbar";
 import { LayerPanel } from "./panels/LayerPanel";
@@ -83,6 +84,12 @@ export function EditorPage() {
   const editorNav = useBatchStore((s) => s.editorNavigation);
   const openBatchPageInEditor = useBatchStore((s) => s.openBatchPageInEditor);
   const releaseActiveEditorPageLock = useBatchStore((s) => s.releaseActiveEditorPageLock);
+
+  const qualityReport = useQualityStore((s) => s.activeReport);
+  const qualitySelectedIssueId = useQualityStore((s) => s.selectedIssueId);
+  const selectQualityIssue = useQualityStore((s) => s.selectIssue);
+  const recheckQualityIssue = useQualityStore((s) => s.recheckIssue);
+  const startJobQualityCheck = useQualityStore((s) => s.startJobCheck);
 
   const exposeFitFn = useCallback((fn: (mode: "fit" | "fit_width" | "actual") => void) => {
     fitFnRef.current = fn;
@@ -247,9 +254,90 @@ export function EditorPage() {
 
   const doc = snapshot.document;
   const pendingAiCount = Object.keys(activeAiRequests).length;
+  const docIssues = (qualityReport?.issues ?? []).filter(
+    (i) => i.job_id === doc.job_id && i.status !== "resolved" && i.status !== "false_positive"
+  );
+  const currentIssueIdx = Math.max(
+    0,
+    docIssues.findIndex((i) => i.issue_id === qualitySelectedIssueId)
+  );
+  const activeDocIssue = docIssues[currentIssueIdx] ?? null;
+
+  const jumpToDocIssue = (nextIdx: number) => {
+    const target = docIssues[nextIdx];
+    if (!target) return;
+    void selectQualityIssue(target.issue_id);
+    if (target.region_id) {
+      useEditorStore.getState().selectRegion(target.region_id);
+    }
+  };
 
   return (
     <div className="editor-workspace">
+      {/* Quality Control Integration Bar (Task 017 — Phase AM) */}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: 8,
+          padding: "5px 10px",
+          background: "rgba(139, 92, 246, 0.12)",
+          borderBottom: "1px solid rgba(139, 92, 246, 0.25)",
+          fontSize: 12,
+        }}
+      >
+        <ShieldCheck size={14} style={{ color: "var(--accent)" }} />
+        <span style={{ fontWeight: 600 }}>Kalite Kontrol:</span>
+        {activeDocIssue ? (
+          <>
+            <span style={{ color: "var(--text-secondary)" }}>
+              ({currentIssueIdx + 1}/{docIssues.length}) [{activeDocIssue.rule_id}]{" "}
+              {activeDocIssue.explanation}
+            </span>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={docIssues.length <= 1}
+              onClick={() =>
+                jumpToDocIssue((currentIssueIdx - 1 + docIssues.length) % docIssues.length)
+              }
+            >
+              Önceki Sorun
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={docIssues.length <= 1}
+              onClick={() => jumpToDocIssue((currentIssueIdx + 1) % docIssues.length)}
+            >
+              Sonraki Sorun
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => void recheckQualityIssue(activeDocIssue.issue_id)}
+            >
+              Yeniden Kontrol Et
+            </button>
+          </>
+        ) : (
+          <span style={{ color: "var(--text-secondary)" }}>
+            Bu sayfa için açık kalite bulgusu yok.
+          </span>
+        )}
+        <button
+          type="button"
+          className="btn btn-sm"
+          style={{ marginLeft: "auto" }}
+          disabled={!doc.job_id}
+          onClick={() => {
+            if (doc.job_id) void startJobQualityCheck(doc.job_id);
+          }}
+        >
+          Sayfayı Denetle
+        </button>
+      </div>
+
       {/* Chapter Batch Page Navigation Bar (Task 015) */}
       {editorNav && (
         <div

@@ -26,3 +26,10 @@ Per-page eligibility (`Eligible`, `EligibleWithReview`, `MissingOutput`, `Failed
 
 - `OnlyEligible` (default): blocks incomplete chapters with `BatchError::ExportBlocked`.
 - `SuccessfulPagesOnly` / `FailedPagesAsOriginal`: allowed only via explicit user selection; always writes `partial: true` and `publication_ready: false` into the versioned `ExportManifest` JSON (`schema_version = 1`) saved alongside the output and recorded in `export_manifests` for Task 016 integration.
+
+## Task 016 Publication Pipeline Handoff
+
+Task 016 (`ruhmanga-publication`) consumes completed Task 015 batch chapters and verified translated masters without mutating them:
+- Validates batch chapter completeness and live translated master SHA-256 before planning or preparation.
+- Detects editor revision updates (`editor_revision` / `master_sha256`) and marks superseded publications `stale`.
+- Produces separate web-optimized publication outputs (watermarked, resized/sliced, WebP/PNG/JPEG) and clean image-only publication ZIPs with `PublicationManifest` (`schema_version = 1`), keeping Task 015 translated masters and exports untouched.

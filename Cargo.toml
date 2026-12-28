@@ -19,6 +19,8 @@ members = [
     "crates/storage",
     "crates/memory",
     "crates/batch",
+    "crates/publication",
+    "crates/quality",
     "crates/cli",
     "apps/desktop/src-tauri",
 ]
@@ -52,6 +54,7 @@ unicode-normalization = "0.1"
 unicode-segmentation = "1.14"
 ureq = { version = "3.6", default-features = false, features = ["native-tls"] }
 walkdir = "2.5"
+webp = { version = "0.3.1", default-features = false }
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2"] }
 
 [workspace.lints.rust]

@@ -92,3 +92,7 @@ ruhmanga pipeline self-test --real-models --device auto
 ## Task 012 — Desktop GUI Integration
 
 `PipelineEngine` and `StudioBackendController` now power the native Tauri 2 desktop application (`apps/desktop/src-tauri/`) directly via `start_background_job` and the newly added `resume_background_job` / `resume_job_in_background` non-blocking APIs. Live `PipelineEvent` updates stream through `EventBus` callbacks to Tauri's `pipeline://event` channel while `ruhmanga-pipeline` remains 100% free of Tauri/React/CLI dependencies. See [DESKTOP_ARCHITECTURE.md](DESKTOP_ARCHITECTURE.md).
+
+## Task 017 — Centralized Quality Assurance Integration
+
+`ruhmanga-quality` (`crates/quality/`) inspects all pipeline stage artifacts (`DetectionResult`, `SegmentationResult`, `OcrResult`, `TranslationResult`, `CleanerResult`, `TypesettingResult`, and `FinalValidationReport`) read-only without mutating upstream checkpoints or source images. Incremental quality recheck caching tracks `ChangeScope` (e.g. `FontChanged`, `TranslationChanged`, `MaskChanged`) so downstream visual edits re-verify only affected checks while reusing validated upstream OCR and Translation results. See [QUALITY_ENGINE.md](QUALITY_ENGINE.md).

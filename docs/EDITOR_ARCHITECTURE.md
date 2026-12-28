@@ -33,3 +33,9 @@ All base composites, long-webtoon viewport tiles (`1080×1024`), and colored mas
 The Task 013 `OcrTranslationPanel` (`apps/desktop/src/features/editor/panels/OcrTranslationPanel.tsx`) integrates directly with `ruhmanga-memory` via typed Tauri IPC commands:
 - Operators can link an editor session to a target series and promote curated OCR/Turkish pairs directly into persistent memory (`Terim Sözlüğüne Ekle`, `Terimi Kilitle`, `Karakter Olarak Kaydet`, `Çeviri Hafızasına Kaydet`, `Seri Notuna Ekle`).
 - Live locked-terminology consistency validation (`validate_series_consistency`) surfaces Turkish suffix-aware warnings immediately when a region draft diverges from a locked character or glossary entry, without overwriting manual edits.
+
+## Task 017 — Interactive Editor Quality Assurance & Safe Correction Integration
+
+`EditorService` integrates directly with `QualityService` (`crates/quality/`) and the embedded Editor Quality bar (`apps/desktop/src/features/editor/EditorPage.tsx`):
+- Operators can run on-demand page quality checks (`Sayfayı Denetle`), step through open issues (`Önceki Sorun` / `Sonraki Sorun`), jump directly to the failing region on the Konva canvas, and trigger scoped single-issue rechecks (`Yeniden Kontrol Et`).
+- Approved correction candidates apply strictly through revision-checked `EditorCommand` transactions (`expected_revision`) so stale edits are rejected, manual/locked text is protected, and any correction introducing a new Critical issue is automatically rolled back through `EditorHistory` Undo. See [AUTO_CORRECTION.md](AUTO_CORRECTION.md) and [QUALITY_REVIEW.md](QUALITY_REVIEW.md).
