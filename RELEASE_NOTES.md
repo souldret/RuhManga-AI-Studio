@@ -1,8 +1,13 @@
-# RuhManga AI Studio — Release Notes (`v1.0.0-rc.1`)
+# RuhManga AI Studio — Release Notes (`v1.0.0-rc.2`)
 
-**Release Channel**: Release Candidate (`1.0.0-rc.1`)  
+**Release Channel**: Release Candidate (`1.0.0-rc.2`)  
 **Target Platform**: Windows x64 (`windows-x86_64`)  
 **Code Signing**: Unsigned (verify integrity via `SHA256SUMS.txt`; Windows SmartScreen warning may appear on first launch)
+
+## Hotfix `v1.0.0-rc.2` (Task 020)
+- Fixed flashing Windows CMD/console windows caused by background child processes (`nvidia-smi.exe`, `nvcc.exe`, `ruhmanga-vision-worker.exe`, `llama-server.exe`) via centralized `CREATE_NO_WINDOW` (`0x08000000`) spawning (`ruhmanga_core::silent_command`).
+- Replaced legacy `cmd.exe /C ver` probe with direct `sysinfo` OS version queries.
+- Reduced idle GPU telemetry polling frequency (`15 s` idle cache interval) and removed duplicate GPU probes in diagnostics.
 
 ## Highlights
 - Complete offline-first, Rust-powered manga/manhwa/manhua Turkish translation studio (zero runtime Python dependency).

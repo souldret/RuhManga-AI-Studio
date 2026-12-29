@@ -39,8 +39,8 @@ impl Default for TelemetryPolicy {
     fn default() -> Self {
         Self {
             active_interval_ms: 1_500,
-            idle_interval_ms: 8_000,
-            stale_after_ms: 15_000,
+            idle_interval_ms: 15_000,
+            stale_after_ms: 30_000,
             gpu_polling_enabled: true,
         }
     }

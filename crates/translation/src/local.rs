@@ -6,7 +6,7 @@ use std::collections::VecDeque;
 use std::io::{BufRead, BufReader};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -209,7 +209,7 @@ pub fn collect_local_runtime_info(explicit_exe: Option<&Path>) -> LocalLlamaRunt
 }
 
 fn probe_llama_version(exe: &Path) -> Option<String> {
-    let out = Command::new(exe)
+    let out = ruhmanga_core::silent_command(exe)
         .arg("--version")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -515,8 +515,8 @@ impl LocalLlamaCppBackend {
             .map_or(8192, |m| m.native_context_length);
         let ctx_size = self.runtime_cfg.context_size.min(native_ctx).max(512);
 
-        // Build discrete argv safely (ZERO shell concatenation!).
-        let mut cmd = Command::new(&self.executable_path);
+        // Build discrete argv safely (ZERO shell concatenation, ZERO console popup on Windows).
+        let mut cmd = ruhmanga_core::silent_command(&self.executable_path);
         cmd.arg("--model")
             .arg(&self.model_path)
             .arg("--host")

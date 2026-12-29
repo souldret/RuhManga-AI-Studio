@@ -7,7 +7,7 @@ use std::collections::HashSet;
 use std::fmt;
 use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -455,7 +455,7 @@ fn run_command_with_timeout(
     args: &[&str],
     timeout: Duration,
 ) -> Result<BoundedCommandOutput, BoundedCommandError> {
-    let mut child = Command::new(program)
+    let mut child = crate::process::silent_command(program)
         .args(args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

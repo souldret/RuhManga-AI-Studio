@@ -3,7 +3,7 @@
 
 use std::io::Read;
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -147,7 +147,7 @@ pub fn collect_extended_hardware_info(extra_runtime_dirs: &[PathBuf]) -> Extende
 /// Probes NVIDIA GPUs via bounded-timeout `nvidia-smi` with float-safe field parsing.
 pub(crate) fn probe_extended_nvidia_gpus() -> (Vec<ExtendedGpuInfo>, String, Vec<String>) {
     let query = "index,name,uuid,pci.bus_id,driver_version,memory.total,memory.used,memory.free,utilization.gpu,utilization.memory,temperature.gpu";
-    let mut cmd = Command::new("nvidia-smi");
+    let mut cmd = ruhmanga_core::silent_command("nvidia-smi");
     cmd.args([
         &format!("--query-gpu={query}"),
         "--format=csv,noheader,nounits",

@@ -1893,7 +1893,7 @@ impl DesktopAppState {
         let runtime = self.runtime_status()?;
         let worker = self.worker_status()?;
         let (hardware, _) = self.hardware_info()?;
-        let telemetry = self.telemetry_sample(true)?;
+        let telemetry = self.telemetry_sample(false)?;
         let resource_snapshot = self.resource_status()?;
         let model_storage = self.model_storage_usage();
         let jobs = self.list_jobs().unwrap_or_default();

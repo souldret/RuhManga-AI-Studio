@@ -8,6 +8,7 @@ pub mod app_info;
 pub mod diagnostics;
 pub mod error;
 pub mod hardware;
+pub mod process;
 
 pub use app_info::{
     APP_DESCRIPTION, APP_NAME, APP_SLUG, APP_VERSION, AppMetadata, MSRV, RUST_EDITION,
@@ -25,3 +26,4 @@ pub use hardware::{
     current_process_memory_bytes, format_bytes_gib, format_bytes_mib, parse_nvcc_version_output,
     parse_nvidia_smi_gpu_csv, parse_nvidia_smi_header_cuda_version, probe_native_libraries,
 };
+pub use process::{CREATE_NO_WINDOW, configure_silent_command, silent_command};

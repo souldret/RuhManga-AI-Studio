@@ -3,9 +3,10 @@
 //! All checks report only directly observed facts. Unverified capabilities such
 //! as CUDA inference execution are explicitly marked as not verified.
 
+use crate::process::silent_command;
 use std::fmt;
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::Stdio;
 
 use crate::app_info::{AppMetadata, app_metadata};
 use crate::error::{CoreError, CoreResult};
@@ -189,11 +190,12 @@ fn parse_optional_u64(value: &str) -> Option<u64> {
 }
 
 fn probe_nvidia_smi() -> GpuProbeResult {
-    let output = Command::new("nvidia-smi")
+    let output = silent_command("nvidia-smi")
         .args([
             "--query-gpu=name,driver_version,memory.total,memory.free",
             "--format=csv,noheader,nounits",
         ])
+        .stdin(Stdio::null())
         .output();
 
     match output {
@@ -229,17 +231,17 @@ fn probe_nvidia_smi() -> GpuProbeResult {
 fn probe_os_version() -> Option<String> {
     #[cfg(target_os = "windows")]
     {
-        let output = Command::new("cmd").args(["/C", "ver"]).output().ok()?;
-        if !output.status.success() {
-            return None;
-        }
-        let text = String::from_utf8_lossy(&output.stdout);
-        parse_windows_ver_output(&text)
+        // Query OS version directly via sysinfo without spawning `cmd.exe /C ver`.
+        sysinfo::System::long_os_version().or_else(sysinfo::System::os_version)
     }
 
     #[cfg(not(target_os = "windows"))]
     {
-        let output = Command::new("uname").args(["-sr"]).output().ok()?;
+        let output = silent_command("uname")
+            .args(["-sr"])
+            .stdin(Stdio::null())
+            .output()
+            .ok()?;
         if !output.status.success() {
             return None;
         }

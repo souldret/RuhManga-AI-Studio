@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — Hotfix Task 020 (`v1.0.0-rc.2`, 2026-12-29)
+- Eliminated flashing Windows CMD/console popups when running `ruhmanga-desktop.exe` (`windows_subsystem = "windows"`):
+  - Added centralized `ruhmanga_core::silent_command` / `configure_silent_command` (`crates/core/src/process.rs`) applying Win32 `CREATE_NO_WINDOW` (`0x0800_0000`) to all background child processes while preserving `stdin`/`stdout`/`stderr` pipes, IPC framing, and Windows Job Objects.
+  - Applied `silent_command` across every background child spawn (`nvidia-smi.exe`, `nvcc.exe`, `ruhmanga-vision-worker.exe`, `llama-server.exe`) in `crates/core/src/{hardware,diagnostics}.rs`, `crates/resources/src/hardware.rs`, `crates/pipeline/src/worker_supervisor.rs`, and `crates/translation/src/local.rs`.
+  - Removed the legacy `cmd.exe /C ver` wrapper in `crates/core/src/diagnostics.rs` in favor of direct `sysinfo::System::long_os_version()`.
+  - Optimized idle GPU telemetry polling (`TelemetryPolicy::default().idle_interval_ms = 15_000 ms`, `stale_after_ms = 30_000 ms`) and eliminated redundant back-to-back GPU probing in `DesktopAppState::get_diagnostics()`.
+- Built and verified updated `v1.0.0-rc.2` NSIS installer and Portable ZIP under `dist/windows-x64/`.
+
 ### Added — Development Task 019 (`v1.0.0-rc.1` Release Candidate, 2026-12-29)
 - Bumped centralized workspace, desktop `package.json`, and `tauri.conf.json` version to **`1.0.0-rc.1`** (`release_candidate`) with `apps/desktop/src-tauri/build.rs` injecting `RUHMANGA_GIT_COMMIT` and `RUHMANGA_RELEASE_CHANNEL`, surfaced in the new Turkish **Hakkında** card on `DiagnosticsPage` (`SQLite v7`, `Worker Protokolü v1`, `Yerel / Çevrimdışı`, `Portable / Standard`).
 - Implemented real **Portable Mode** (`AppPathsInfo::discover_portable_from_dir` via sibling `portable.toml` marker) isolating `data/` (settings, SQLite DB, jobs, previews, caches) from `%LOCALAPPDATA%` while supporting optional `models_dir = "..."` reuse of existing verified AI models without copying multi-gigabyte weights (`storage_retention_tests` `3/3` passed).
