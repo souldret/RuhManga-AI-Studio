@@ -12,6 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use tracing::warn;
 
 use crate::checkpoint::{sha256_file, write_bytes_atomically};
 use crate::config::sha256_hex;
@@ -71,16 +72,72 @@ pub struct StageCacheEntry {
     pub artifacts: Vec<StageArtifactRef>,
 }
 
-/// Persistent local filesystem stage cache store.
+/// Default bounded retention policy for the persistent pipeline stage cache (Task 018).
+///
+/// Stage cache entries are fully regenerable artifacts; user jobs, checkpoints and outputs are
+/// stored separately and are NEVER touched by cache retention.
+pub const DEFAULT_STAGE_CACHE_MAX_BYTES: u64 = 2 * 1024 * 1024 * 1024; // 2 GiB
+pub const DEFAULT_STAGE_CACHE_MAX_AGE_DAYS: u64 = 30;
+
+/// Bounded disk retention policy for `PipelineStageCache`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StageCacheRetentionPolicy {
+    /// Maximum total bytes across all cache stage entries before oldest entries are evicted.
+    pub max_total_bytes: u64,
+    /// Maximum age of a cache entry; `0` disables age-based expiry.
+    pub max_age_days: u64,
+}
+
+impl Default for StageCacheRetentionPolicy {
+    fn default() -> Self {
+        Self {
+            max_total_bytes: DEFAULT_STAGE_CACHE_MAX_BYTES,
+            max_age_days: DEFAULT_STAGE_CACHE_MAX_AGE_DAYS,
+        }
+    }
+}
+
+/// Minimal metadata needed for retention decisions (kept separate from full entry validation).
+#[derive(Debug, Deserialize)]
+struct CacheEntryRetentionMeta {
+    created_unix_ms: u64,
+}
+
+struct RetentionCandidate {
+    path: PathBuf,
+    created_unix_ms: u64,
+    size_bytes: u64,
+    protected: bool,
+}
+
+/// Persistent local filesystem stage cache store with bounded disk retention.
 #[derive(Debug, Clone)]
 pub struct PipelineStageCache {
     root_dir: PathBuf,
+    retention: StageCacheRetentionPolicy,
 }
 
 impl PipelineStageCache {
     #[must_use]
     pub fn new(root_dir: PathBuf) -> Self {
-        Self { root_dir }
+        Self {
+            root_dir,
+            retention: StageCacheRetentionPolicy::default(),
+        }
+    }
+
+    /// Creates a stage cache with an explicit bounded retention policy.
+    #[must_use]
+    pub fn with_retention(root_dir: PathBuf, retention: StageCacheRetentionPolicy) -> Self {
+        Self {
+            root_dir,
+            retention,
+        }
+    }
+
+    #[must_use]
+    pub fn retention_policy(&self) -> StageCacheRetentionPolicy {
+        self.retention
     }
 
     #[must_use]
@@ -211,8 +268,177 @@ impl PipelineStageCache {
             PipelineError::invalid_config(format!("serialize StageCacheEntry failed: {e}"))
         })?;
         write_bytes_atomically(&dir.join("entry.json"), &bytes)?;
+        // Bounded retention: best-effort eviction of oldest/expired regenerable cache entries.
+        match self.prune_to_retention(Some((stage, cache_key))) {
+            Ok(removed) if removed > 0 => {
+                warn!(
+                    removed_entries = removed,
+                    max_total_bytes = self.retention.max_total_bytes,
+                    "evicted old pipeline stage cache entries to stay within retention budget"
+                );
+            }
+            Ok(_) => {}
+            Err(err) => {
+                warn!(error = %err, "pipeline stage cache retention prune failed (non-fatal)");
+            }
+        }
         Ok(())
     }
+
+    /// Evicts expired entries and oldest entries until total cache size is within the configured
+    /// budget. Only recognized cache entries (`<root>/<stage>/<key>/entry.json`) are removed;
+    /// the entry identified by `protect` is never evicted. Returns number of removed entries.
+    pub fn prune_to_retention(
+        &self,
+        protect: Option<(PipelineStage, &str)>,
+    ) -> PipelineResultError<usize> {
+        let now_ms = now_unix_ms();
+        let age_cutoff_ms = if self.retention.max_age_days > 0 {
+            Some(
+                self.retention
+                    .max_age_days
+                    .saturating_mul(24)
+                    .saturating_mul(60)
+                    .saturating_mul(60)
+                    .saturating_mul(1000),
+            )
+        } else {
+            None
+        };
+
+        let mut candidates: Vec<RetentionCandidate> = Vec::new();
+        let Ok(stage_dirs) = fs::read_dir(&self.root_dir) else {
+            return Ok(0);
+        };
+        for stage_entry in stage_dirs.flatten() {
+            let stage_path = stage_entry.path();
+            let Ok(stage_meta) = fs::symlink_metadata(&stage_path) else {
+                continue;
+            };
+            if !stage_meta.file_type().is_dir() {
+                continue;
+            }
+            let stage_name = stage_entry.file_name().to_string_lossy().into_owned();
+            let Ok(key_dirs) = fs::read_dir(&stage_path) else {
+                continue;
+            };
+            for key_entry in key_dirs.flatten() {
+                let key_path = key_entry.path();
+                let Ok(key_meta) = fs::symlink_metadata(&key_path) else {
+                    continue;
+                };
+                if !key_meta.file_type().is_dir() {
+                    continue;
+                }
+                let entry_json = key_path.join("entry.json");
+                let Ok(raw) = fs::read_to_string(&entry_json) else {
+                    continue;
+                };
+                let Ok(meta) = serde_json::from_str::<CacheEntryRetentionMeta>(&raw) else {
+                    continue;
+                };
+                let key_name = key_entry.file_name().to_string_lossy().into_owned();
+                let protected = protect.is_some_and(|(p_stage, p_key)| {
+                    p_stage.as_str() == stage_name && p_key == key_name
+                });
+                let size_bytes = dir_size_bytes(&key_path);
+                candidates.push(RetentionCandidate {
+                    path: key_path,
+                    created_unix_ms: meta.created_unix_ms,
+                    size_bytes,
+                    protected,
+                });
+            }
+        }
+
+        let mut removed = 0usize;
+        let mut total_bytes: u64 = candidates.iter().map(|c| c.size_bytes).sum();
+
+        // 1) Age-based expiry (never evicts the entry that was just written).
+        if let Some(max_age_ms) = age_cutoff_ms {
+            for cand in &candidates {
+                if cand.protected {
+                    continue;
+                }
+                let expired = now_ms.saturating_sub(cand.created_unix_ms) > max_age_ms;
+                if expired && fs::remove_dir_all(&cand.path).is_ok() {
+                    total_bytes = total_bytes.saturating_sub(cand.size_bytes);
+                    removed += 1;
+                }
+            }
+        }
+
+        // 2) Size-based eviction of oldest surviving entries until total <= max_total_bytes.
+        if self.retention.max_total_bytes > 0 && total_bytes > self.retention.max_total_bytes {
+            let mut survivors: Vec<&RetentionCandidate> =
+                candidates.iter().filter(|c| c.path.is_dir()).collect();
+            survivors.sort_by(|a, b| {
+                a.created_unix_ms
+                    .cmp(&b.created_unix_ms)
+                    .then_with(|| a.path.cmp(&b.path))
+            });
+            for cand in survivors {
+                if total_bytes <= self.retention.max_total_bytes {
+                    break;
+                }
+                if cand.protected {
+                    continue;
+                }
+                if fs::remove_dir_all(&cand.path).is_ok() {
+                    total_bytes = total_bytes.saturating_sub(cand.size_bytes);
+                    removed += 1;
+                }
+            }
+        }
+        Ok(removed)
+    }
+
+    /// Total size in bytes of all entries currently stored under this cache root.
+    #[must_use]
+    pub fn total_size_bytes(&self) -> u64 {
+        let Ok(stage_dirs) = fs::read_dir(&self.root_dir) else {
+            return 0;
+        };
+        let mut total = 0u64;
+        for stage_entry in stage_dirs.flatten() {
+            let stage_path = stage_entry.path();
+            let Ok(meta) = fs::symlink_metadata(&stage_path) else {
+                continue;
+            };
+            if !meta.file_type().is_dir() {
+                continue;
+            }
+            let Ok(key_dirs) = fs::read_dir(&stage_path) else {
+                continue;
+            };
+            for key_entry in key_dirs.flatten() {
+                let key_path = key_entry.path();
+                if key_path.join("entry.json").is_file() {
+                    total = total.saturating_add(dir_size_bytes(&key_path));
+                }
+            }
+        }
+        total
+    }
+}
+
+fn dir_size_bytes(dir: &Path) -> u64 {
+    let mut total = 0u64;
+    let Ok(entries) = fs::read_dir(dir) else {
+        return 0;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(meta) = fs::symlink_metadata(&path) else {
+            continue;
+        };
+        if meta.file_type().is_dir() {
+            total = total.saturating_add(dir_size_bytes(&path));
+        } else if meta.file_type().is_file() {
+            total = total.saturating_add(meta.len());
+        }
+    }
+    total
 }
 
 fn copy_gen_files_recursive(

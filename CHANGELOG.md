@@ -6,6 +6,29 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added — Development Task 019 (`v1.0.0-rc.1` Release Candidate, 2026-12-29)
+- Bumped centralized workspace, desktop `package.json`, and `tauri.conf.json` version to **`1.0.0-rc.1`** (`release_candidate`) with `apps/desktop/src-tauri/build.rs` injecting `RUHMANGA_GIT_COMMIT` and `RUHMANGA_RELEASE_CHANNEL`, surfaced in the new Turkish **Hakkında** card on `DiagnosticsPage` (`SQLite v7`, `Worker Protokolü v1`, `Yerel / Çevrimdışı`, `Portable / Standard`).
+- Implemented real **Portable Mode** (`AppPathsInfo::discover_portable_from_dir` via sibling `portable.toml` marker) isolating `data/` (settings, SQLite DB, jobs, previews, caches) from `%LOCALAPPDATA%` while supporting optional `models_dir = "..."` reuse of existing verified AI models without copying multi-gigabyte weights (`storage_retention_tests` `3/3` passed).
+- Configured Tauri 2 **NSIS Windows x64 Installer** (`currentUser`, `Turkish` & `English` localization, Evergreen WebView2 `downloadBootstrapper`, bundled `ruhmanga-vision-worker.exe`, SIL OFL-1.1 fonts, model manifests, prompt templates, and licenses).
+- Added reproducible Windows release scripts (`scripts/{build-release,build-portable,verify-release}.ps1`), license pack (`licenses/{THIRD_PARTY_LICENSES.txt,RUNTIME_LICENSES.md,MODEL_LICENSES.md,NOTICE.txt}`), Turkish user guides (`docs/user-guide/{README-TR.txt,KULLANIM_KILAVUZU.md}`), and [RELEASE_NOTES.md](RELEASE_NOTES.md).
+- Built and verified `dist/windows-x64/`:
+  - `RuhManga-AI-Studio-v1.0.0-rc.1-windows-x64-setup.exe` (`11,187,121 B`, real silent install into Turkish+spaces path, launch `4,040 ms`, clean exit, silent uninstall preserving models, `0` orphans).
+  - `RuhManga-AI-Studio-v1.0.0-rc.1-windows-x64-portable.zip` (`26,167,635 B`, `49` entries, real extract + isolated SQLite DB + folder relocation + packaged CLI self-tests `EXIT 0`).
+
+### Changed & Hardened — Development Task 018 (2026-12-29)
+- Enabled optimized `[profile.release]` in root `Cargo.toml` (`opt-level = 3`, `lto = "thin"`, `strip = "symbols"`, preserving `panic = "unwind"` for safe worker recovery), reducing release executables (`ruhmanga.exe` `28.48 -> 27.84 MiB`, `ruhmanga-desktop.exe` `34.56 -> 34.33 MiB`, `ruhmanga-vision-worker.exe` `5.42 MiB`).
+- Applied route-level `React.lazy` + `<Suspense>` code-splitting in `apps/desktop/src/App.tsx`, cutting initial JS bundle `dist/assets/index-*.js` from `599.17 kB` (`157.52 kB` gzip) to **`329.11 kB`** (`96.66 kB` gzip, **`-45.07%`** raw) and eliminating Vite's `>500 kB` chunk warning.
+- Enforced bounded retention across `PipelineStageCache` (`StageCacheRetentionPolicy` size/age eviction), SQLite `quality_check_cache` (`QUALITY_CHECK_CACHE_MAX_ROWS = 4096 -> 3072`), and desktop `PreviewService` (`PREVIEW_CACHE_MAX_FILES = 256` + orphan pruning), backed by Turkish `Depolama Yönetimi` (`StorageManagementPanel.tsx`) and low-disk reserve warnings without ever auto-deleting user models, sources, masters, or databases.
+- Fixed stale `ruhmanga doctor` and CLI `--help` capability reporting (previously showed `Desktop GUI: NOT IMPLEMENTED`) to report all 16 verified subsystems accurately.
+- Verified `223/223` Rust tests (`65` suites, `0` clippy warnings), `28/28` frontend tests (`0` ESLint warnings, `0` TS errors), `0` production npm vulnerabilities, 9/9 CLI self-tests, 50-cycle cache/memory stability (`0` bytes private-commit delta), `1,330.9×` warm preview buffer hit speedup on `1080×5000` webtoons, and clean desktop shutdown (`59.6–89.5 ms`, `0` orphan processes).
+- Added [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md) and [docs/RELEASE_REQUIREMENTS.md](docs/RELEASE_REQUIREMENTS.md) for Task 019 handoff.
+
+### Maintenance — Task 017.5 (2026-12-28)
+- Safe disk cleanup and storage optimization with zero application-code changes and zero new features (Task 018 not started).
+- Removed verified regenerable artifacts: `target/debug/incremental` Rust incremental cache (`10.92 GiB`), debug/release `.pdb` symbol files, benchmark example binaries under `target/{debug,release}/examples`, `.temp/webptest` scratch project, completed `ruhmanga_*` test temp directories under Windows `%TEMP%`, and the regenerable desktop preview PNG cache.
+- Preserved all 10 installed `VERIFIED` AI models (`7.11 GiB`), both native runtimes (`runtime/llama-b13721-win-cuda-13.5-x64` and `runtime/onnxruntime-win-x64-gpu_cuda13-1.31.0`, `0.99 GiB`), release executables (`ruhmanga.exe`, `ruhmanga-desktop.exe`, `ruhmanga-vision-worker.exe`), SQLite v7 database (`integrity ok`, FTS consistent, `0` FK violations), user settings/jobs/outputs, Cargo/npm dependencies, and docs-referenced review evidence under `outputs/`.
+- Documented storage retention findings and safe defaults in [docs/DESKTOP_STORAGE.md](docs/DESKTOP_STORAGE.md).
+
 ### Added — Development Task 017 (2026-12-28)
 - Added centralized pure-Rust Quality Assurance engine crate (`crates/quality/` — `ruhmanga-quality`, `#![forbid(unsafe_code)]`, zero panics, zero direct ONNX Runtime loading, zero frontend deps):
   - Extended shared SQLite schema to version `7` (`crates/storage/migrations/0007_quality_assurance.sql`) with 9 tables: `quality_runs`, `quality_reports`, `quality_issues`, `quality_issue_evidence`, `quality_review_decisions`, `quality_correction_candidates`, `quality_correction_attempts`, `quality_rule_versions`, and `quality_check_cache`.

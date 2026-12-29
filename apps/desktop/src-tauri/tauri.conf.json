@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "RuhManga AI Studio",
-  "version": "0.1.0",
+  "version": "1.0.0-rc.1",
   "identifier": "com.ruhmanga.aistudio",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -29,12 +29,35 @@
     }
   },
   "bundle": {
-    "active": false,
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "RuhManga",
+    "copyright": "RuhManga AI Studio Contributors",
+    "category": "GraphicsAndDesign",
+    "shortDescription": "Yerel Yapay Zeka Destekli Manga Ceviri Studyosu",
+    "longDescription": "RuhManga AI Studio — Japonca, Korece, Cince ve Ingilizce manga/manhwa/manhua sayfalarini yerel ve cevrimdisi olarak Turkceye ceviren Rust tabanli masaustu studyosu.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.ico"
-    ]
+    ],
+    "resources": {
+      "../../../assets/fonts": "assets/fonts",
+      "../../../manifests/models": "manifests/models",
+      "../../../prompts/translation": "prompts/translation",
+      "../../../licenses": "licenses",
+      "../../../target/release/ruhmanga-vision-worker.exe": "ruhmanga-vision-worker.exe"
+    },
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper"
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Turkish", "English"],
+        "displayLanguageSelector": true
+      }
+    }
   }
 }

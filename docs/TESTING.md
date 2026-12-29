@@ -139,3 +139,12 @@ No development task is considered `COMPLETED` until all applicable gates pass:
   - Controlled auto-correction lifecycle: `SuggestOnly` default, stale revision rejection, locked/manual edit protection, deterministic Critical non-bypassability (`FalsePositive` / `AcceptedWithWarning` rejected), automatic Task 013 Undo rollback, incremental `FontChanged` cache hits, and restart persistence in SQLite.
 - **Release Benchmark & Real Chapter QA Harness (`crates/quality/examples/task017_benchmark.rs`)**: Measures 8-category controlled TP/FP/TN/FN/Precision/Recall/F1, Correction A/B/C/D comparison, `1..100` region Fast/Balanced/Deep throughput, incremental `FontChanged` recheck, and real `Chapter_101` & `Chapter_102` QA + verified ZIP/JSON/CSV/HTML report exports.
 - **Desktop Quality UI Tests (`apps/desktop/src/features/quality/__tests__/qualityUi.test.tsx`, 4 Vitest + RTL tests)**: Covers Turkish `Kalite Kontrol` tabs, honest `Kullanılamıyor` semantic evaluator badge, non-bypassable Critical review guard, and issue filtering/evidence inspection (`28/28` total desktop tests).
+
+## Task 018 — Production Hardening, Retention & Stability Verification
+
+- **Bounded Retention & Storage Tests (`5` new Rust integration tests, total `223/223` across `65` suites)**:
+  - `crates/pipeline/tests/cache_retention_tests.rs` (`2/2`): max-age expiry and oldest-entry byte eviction without touching unrelated directories.
+  - `crates/quality/tests/cache_retention_tests.rs` (`1/1`): SQLite `quality_check_cache` hard-cap pruning (`4,096 -> 3,072`).
+  - `apps/desktop/src-tauri/tests/storage_retention_tests.rs` (`2/2`): desktop storage report, orphan preview pruning, bounded registered images, and safe cache-clear commands.
+- **Release Stability & Preview Benchmarks**: `task018_cache_bench` (50-cycle `0`-byte private-commit delta) and `task018_preview_bench` (`1080×5000` webtoon `1,330.9×` warm hit speedup, 50-cycle bounded preview cap).
+- **CLI & Desktop Regression**: All 9 CLI self-tests (`EXIT 0`), `npm.cmd run typecheck/lint/test/build` (`28/28` passed, `0` prod vulnerabilities in `npm audit --omit=dev`), and live `ruhmanga-desktop.exe` clean shutdown (`0` orphans).

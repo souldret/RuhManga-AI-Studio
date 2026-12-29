@@ -36,7 +36,7 @@ pub use scheduler::{
 };
 pub use telemetry::{
     GpuTelemetrySample, MeasurementState, ProcessMemorySnapshot, TelemetryCollector,
-    TelemetryPolicy, TelemetrySample, current_unix_ms,
+    TelemetryPolicy, TelemetrySample, available_disk_space_for_path, current_unix_ms,
 };
 pub use win32_job::{
     JobObjectConfig, JobObjectError, OsProcessMemory, ProcessJobObject,

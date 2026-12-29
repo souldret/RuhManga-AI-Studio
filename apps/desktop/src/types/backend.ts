@@ -27,11 +27,18 @@ export interface DesktopError {
 export interface AppInfo {
   name: string;
   version: string;
+  release_channel?: string;
+  git_commit?: string;
   settings_schema_version: number;
+  database_schema_version?: number;
+  worker_protocol_version?: number;
   os: string;
   arch: string;
   offline_capable: boolean;
   isolated_vision_worker: boolean;
+  portable_mode?: boolean;
+  website?: string;
+  operation_mode?: string;
   ui_language: string;
 }
 
@@ -45,6 +52,7 @@ export interface AppPathsInfo {
   user_fonts_dir?: string | null;
   bundled_fonts_dir?: string | null;
   shared_with_cli: boolean;
+  portable_mode?: boolean;
 }
 
 export interface DiagnosticCheckItem {
@@ -358,6 +366,33 @@ export interface ModelStorageUsage {
   verified_count: number;
   installed_or_partial_count: number;
   total_registered_count: number;
+}
+
+export interface DesktopStorageReport {
+  models_bytes: number;
+  jobs_bytes: number;
+  pipeline_cache_bytes: number;
+  previews_bytes: number;
+  previews_file_count: number;
+  unreferenced_preview_files: number;
+  unreferenced_preview_bytes: number;
+  database_bytes: number;
+  free_disk_bytes?: number | null;
+  min_free_disk_reserve_bytes: number;
+  low_disk_warning: boolean;
+  preview_cache_max_files: number;
+  preview_cache_max_bytes: number;
+  pipeline_cache_max_bytes: number;
+}
+
+export interface PreviewCacheClearReport {
+  removed_files: number;
+  freed_bytes: number;
+}
+
+export interface StageCacheClearReport {
+  removed_entries: number;
+  freed_bytes: number;
 }
 
 export interface ModelDownloadProgressEvent {

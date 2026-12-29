@@ -18,7 +18,10 @@ pub mod worker_executor;
 pub mod worker_supervisor;
 
 pub use backend::StudioBackendController;
-pub use cache::{PipelineStageCache, StageCacheEntry, StageCacheKeyInputs};
+pub use cache::{
+    DEFAULT_STAGE_CACHE_MAX_AGE_DAYS, DEFAULT_STAGE_CACHE_MAX_BYTES, PipelineStageCache,
+    StageCacheEntry, StageCacheKeyInputs, StageCacheRetentionPolicy,
+};
 pub use cancellation::CancellationToken;
 pub use checkpoint::{
     JobLockGuard, JobLockInfo, collect_generation_artifacts, commit_stage_checkpoint,

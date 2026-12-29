@@ -37,8 +37,9 @@ use crate::settings::{
 };
 use crate::state::{
     AppCapabilities, AppInfo, CreateJobInput, DesktopAppState, DesktopDiagnosticsBundle,
-    DesktopJobDetail, DesktopModelEntry, ExportOutputReport, FontPreviewOutput, JobArtifactEntry,
-    ModelStorageUsage, RuntimeStatusSummary, ShutdownReport, StartupStatus,
+    DesktopJobDetail, DesktopModelEntry, DesktopStorageReport, ExportOutputReport,
+    FontPreviewOutput, JobArtifactEntry, ModelStorageUsage, PreviewCacheClearReport,
+    RuntimeStatusSummary, ShutdownReport, StageCacheClearReport, StartupStatus,
 };
 
 #[derive(Debug, Clone, Serialize)]
@@ -341,6 +342,25 @@ pub fn remove_model(state: State<'_, Arc<DesktopAppState>>, model_id: String) ->
 #[tauri::command]
 pub fn get_model_storage_usage(state: State<'_, Arc<DesktopAppState>>) -> ModelStorageUsage {
     state.model_storage_usage()
+}
+
+#[tauri::command]
+pub fn get_storage_report(state: State<'_, Arc<DesktopAppState>>) -> DesktopStorageReport {
+    state.storage_report()
+}
+
+#[tauri::command]
+pub fn clear_unreferenced_preview_cache(
+    state: State<'_, Arc<DesktopAppState>>,
+) -> PreviewCacheClearReport {
+    state.clear_unreferenced_preview_cache()
+}
+
+#[tauri::command]
+pub fn clear_pipeline_stage_cache(
+    state: State<'_, Arc<DesktopAppState>>,
+) -> DesktopResult<StageCacheClearReport> {
+    state.clear_pipeline_stage_cache()
 }
 
 // ---------------------------------------------------------------------------

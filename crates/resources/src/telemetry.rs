@@ -2,11 +2,12 @@
 //! semantics, bounded cached `nvidia-smi` polling, and Windows Working Set vs Private Commit
 //! separation.
 
+use std::path::Path;
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
-use sysinfo::{CpuRefreshKind, MemoryRefreshKind, RefreshKind, System};
+use sysinfo::{CpuRefreshKind, Disks, MemoryRefreshKind, RefreshKind, System};
 
 use crate::hardware::{ExtendedGpuInfo, probe_extended_nvidia_gpus};
 use crate::win32_job::{OsProcessMemory, query_current_process_memory, query_process_memory};
@@ -335,4 +336,24 @@ pub fn current_unix_ms() -> u64 {
         .ok()
         .and_then(|d| u64::try_from(d.as_millis()).ok())
         .unwrap_or(0)
+}
+
+/// Returns available free bytes on the volume hosting `path` (read-only, longest mount-point
+/// match). Returns `None` when the platform/filesystem probe is unavailable.
+#[must_use]
+pub fn available_disk_space_for_path(path: &Path) -> Option<u64> {
+    let target = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let disks = Disks::new_with_refreshed_list();
+    let mut best: Option<(usize, u64)> = None;
+    for disk in disks.list() {
+        let mount = disk.mount_point();
+        let canonical_mount = std::fs::canonicalize(mount).unwrap_or_else(|_| mount.to_path_buf());
+        if target.starts_with(&canonical_mount) {
+            let plen = canonical_mount.as_os_str().len();
+            if best.is_none_or(|(best_len, _)| plen > best_len) {
+                best = Some((plen, disk.available_space()));
+            }
+        }
+    }
+    best.map(|(_, free)| free)
 }

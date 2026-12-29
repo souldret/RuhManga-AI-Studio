@@ -20,7 +20,7 @@ use crate::error::{DesktopError, DesktopResult};
 
 pub const DESKTOP_SETTINGS_SCHEMA_VERSION: u32 = 1;
 
-/// Resolved application storage directories shared cleanly with the CLI.
+/// Resolved application storage directories shared cleanly with the CLI, or isolated in portable mode.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppPathsInfo {
     pub app_data_dir: PathBuf,
@@ -32,12 +32,78 @@ pub struct AppPathsInfo {
     pub user_fonts_dir: Option<PathBuf>,
     pub bundled_fonts_dir: Option<PathBuf>,
     pub shared_with_cli: bool,
+    #[serde(default)]
+    pub portable_mode: bool,
 }
 
 impl AppPathsInfo {
-    /// Resolves local storage directories consistent with CLI defaults (`models/` & `%LOCALAPPDATA%\RuhManga\RuhMangaAIStudio`).
+    /// Detects portable mode when a `portable.toml` marker file exists alongside the executable.
+    #[must_use]
+    pub fn discover_portable_from_dir(exe_dir: &Path) -> Option<Self> {
+        let marker = exe_dir.join("portable.toml");
+        if !marker.is_file() {
+            return None;
+        }
+        let data_dir = exe_dir.join("data");
+        let configured_models = fs::read_to_string(&marker).ok().and_then(|raw| {
+            for line in raw.lines() {
+                let trimmed = line.trim();
+                if let Some(rest) = trimmed.strip_prefix("models_dir")
+                    && let Some((_, rhs)) = rest.split_once('=')
+                {
+                    let val = rhs.trim().trim_matches('"').trim_matches('\'').trim();
+                    if !val.is_empty() {
+                        let p = PathBuf::from(val);
+                        return Some(if p.is_absolute() { p } else { exe_dir.join(p) });
+                    }
+                }
+            }
+            None
+        });
+
+        let models_dir = configured_models.unwrap_or_else(|| {
+            let local_models = data_dir.join("models");
+            if local_models.is_dir() {
+                local_models
+            } else {
+                ModelStorage::resolve(None)
+                    .ok()
+                    .map(|s| s.root_dir().to_path_buf())
+                    .filter(|p| p.is_dir())
+                    .unwrap_or(local_models)
+            }
+        });
+
+        let bundled_fonts_dir = [exe_dir.join("assets").join("fonts")]
+            .into_iter()
+            .find(|p| p.is_dir())
+            .or_else(ruhmanga_typesetting::discover_bundled_fonts_dir);
+
+        Some(Self {
+            app_data_dir: data_dir.clone(),
+            models_dir,
+            jobs_dir: data_dir.join("jobs"),
+            cache_dir: data_dir.join("cache").join("pipeline"),
+            previews_dir: data_dir.join("previews"),
+            settings_file: data_dir.join("settings").join("desktop-settings.json"),
+            user_fonts_dir: Some(data_dir.join("fonts")),
+            bundled_fonts_dir,
+            shared_with_cli: false,
+            portable_mode: true,
+        })
+    }
+
+    /// Resolves local storage directories consistent with CLI defaults (`models/` & `%LOCALAPPDATA%\RuhManga\RuhMangaAIStudio`),
+    /// or isolated `<exe_dir>/data` when `portable.toml` is present beside the executable.
     #[must_use]
     pub fn discover_default() -> Self {
+        if let Ok(exe) = std::env::current_exe()
+            && let Some(exe_dir) = exe.parent()
+            && let Some(portable) = Self::discover_portable_from_dir(exe_dir)
+        {
+            return portable;
+        }
+
         let app_data_dir = ProjectDirs::from("com", "RuhManga", "RuhMangaAIStudio")
             .map(|d| d.data_local_dir().to_path_buf())
             .unwrap_or_else(|| std::env::temp_dir().join("ruhmanga-ai-studio"));
@@ -50,7 +116,11 @@ impl AppPathsInfo {
         let previews_dir = app_data_dir.join("previews");
         let settings_file = app_data_dir.join("settings").join("desktop-settings.json");
         let user_fonts_dir = ruhmanga_typesetting::resolve_user_fonts_dir();
-        let bundled_fonts_dir = ruhmanga_typesetting::discover_bundled_fonts_dir();
+        let bundled_fonts_dir = std::env::current_exe()
+            .ok()
+            .and_then(|p| p.parent().map(|d| d.join("assets").join("fonts")))
+            .filter(|p| p.is_dir())
+            .or_else(ruhmanga_typesetting::discover_bundled_fonts_dir);
 
         Self {
             app_data_dir,
@@ -62,6 +132,7 @@ impl AppPathsInfo {
             user_fonts_dir,
             bundled_fonts_dir,
             shared_with_cli: true,
+            portable_mode: false,
         }
     }
 
@@ -78,6 +149,7 @@ impl AppPathsInfo {
             user_fonts_dir: Some(root.join("fonts")),
             bundled_fonts_dir: ruhmanga_typesetting::discover_bundled_fonts_dir(),
             shared_with_cli: false,
+            portable_mode: false,
         }
     }
 

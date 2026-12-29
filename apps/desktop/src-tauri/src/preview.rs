@@ -14,6 +14,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::SystemTime;
 
 use ruhmanga_image::{
     ImageBuffer, ImageLimits, ImageSize, Interpolation, OutputFormat, PixelFormat, PngCompression,
@@ -28,6 +29,35 @@ use crate::error::{DesktopError, DesktopResult};
 pub const DEFAULT_PREVIEW_MAX_EDGE: u32 = 2048;
 pub const MAX_ALLOWED_PREVIEW_EDGE: u32 = 4096;
 pub const MIN_ALLOWED_PREVIEW_EDGE: u32 = 128;
+
+/// Regenerable on-disk preview PNG retention limits.
+///
+/// Previews are always safe to regenerate from the immutable source/artifact file, so both the
+/// directory and the in-memory registration maps are strictly bounded to avoid unbounded growth
+/// during long editing sessions (Task 018 — cache retention policy).
+pub const PREVIEW_CACHE_MAX_FILES: usize = 256;
+pub const PREVIEW_CACHE_MAX_BYTES: u64 = 256 * 1024 * 1024;
+/// Maximum opaque input-image registrations kept in memory (oldest evicted first).
+pub const MAX_REGISTERED_IMAGES: usize = 256;
+/// Maximum cached (path, size, mtime) -> SHA-256 entries used to avoid re-hashing the same
+/// immutable source/artifact file on every preview request.
+pub const MAX_CACHED_FILE_HASHES: usize = 128;
+
+/// Disk usage and cleanup summary for the regenerable preview PNG cache directory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
+pub struct PreviewCacheStats {
+    pub file_count: usize,
+    pub total_bytes: u64,
+    pub unreferenced_file_count: usize,
+    pub unreferenced_bytes: u64,
+}
+
+/// Result of removing preview PNGs that are not referenced by the current session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
+pub struct PreviewPruneReport {
+    pub removed_files: usize,
+    pub freed_bytes: u64,
+}
 
 /// Metadata for an imported source image validated by the Rust backend.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -63,6 +93,7 @@ pub struct PreviewDescriptor {
 #[derive(Debug, Clone)]
 struct RegisteredImage {
     info: ImportedImageInfo,
+    insert_seq: u64,
 }
 
 #[derive(Debug, Clone)]
@@ -78,19 +109,140 @@ pub struct PreviewService {
     limits: ImageLimits,
     images: Mutex<HashMap<String, RegisteredImage>>,
     previews: Mutex<HashMap<String, RegisteredPreview>>,
+    file_hash_cache: Mutex<HashMap<PathBuf, (u64, u128, String)>>,
     counter: AtomicU64,
 }
 
 impl PreviewService {
     #[must_use]
     pub fn new(previews_dir: PathBuf, limits: ImageLimits) -> Self {
-        Self {
+        let service = Self {
             previews_dir,
             limits,
             images: Mutex::new(HashMap::new()),
             previews: Mutex::new(HashMap::new()),
+            file_hash_cache: Mutex::new(HashMap::new()),
             counter: AtomicU64::new(1),
+        };
+        // Startup sweep: prune leftover regenerable preview PNGs from previous sessions so the
+        // cache starts within its disk budget (never blocks startup on I/O errors).
+        if let Ok(mut map) = service.previews.lock() {
+            let _ = Self::enforce_preview_cache_budget(
+                &service.previews_dir,
+                &mut map,
+                None,
+                PREVIEW_CACHE_MAX_FILES,
+                PREVIEW_CACHE_MAX_BYTES,
+            );
         }
+        service
+    }
+
+    /// Scans `previews_dir` for regenerable `prv-*.png` files (never follows symlinks).
+    #[must_use]
+    pub fn scan_cache(previews_dir: &Path) -> Vec<(String, PathBuf, u64, SystemTime)> {
+        let mut files = Vec::new();
+        let Ok(entries) = fs::read_dir(previews_dir) else {
+            return files;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(meta) = fs::symlink_metadata(&path) else {
+                continue;
+            };
+            if !meta.file_type().is_file() {
+                continue;
+            }
+            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            if !name.starts_with("prv-") || !name.ends_with(".png") {
+                continue;
+            }
+            let id = name.trim_end_matches(".png").to_owned();
+            let modified = meta.modified().unwrap_or(SystemTime::UNIX_EPOCH);
+            files.push((id, path, meta.len(), modified));
+        }
+        files
+    }
+
+    /// Deletes oldest `prv-*.png` files (skipping `protect_id` and symlinks) until the directory
+    /// is within `max_files` / `max_bytes`, removing evicted entries from the session map.
+    fn enforce_preview_cache_budget(
+        previews_dir: &Path,
+        previews: &mut HashMap<String, RegisteredPreview>,
+        protect_id: Option<&str>,
+        max_files: usize,
+        max_bytes: u64,
+    ) -> usize {
+        let mut files = Self::scan_cache(previews_dir);
+        if files.is_empty() {
+            return 0;
+        }
+        files.sort_by(|a, b| a.3.cmp(&b.3).then_with(|| a.0.cmp(&b.0)));
+        let mut count = files.len();
+        let mut total: u64 = files.iter().map(|f| f.2).sum();
+        let mut removed = 0usize;
+        for (id, path, size, _) in &files {
+            if count <= max_files && total <= max_bytes {
+                break;
+            }
+            if protect_id == Some(id.as_str()) {
+                continue;
+            }
+            if fs::remove_file(path).is_ok() {
+                count = count.saturating_sub(1);
+                total = total.saturating_sub(*size);
+                previews.remove(id);
+                removed += 1;
+            }
+        }
+        removed
+    }
+
+    /// Reports total/regenerable preview cache file count and bytes on disk.
+    #[must_use]
+    pub fn disk_stats(&self) -> PreviewCacheStats {
+        let files = Self::scan_cache(&self.previews_dir);
+        let total_bytes: u64 = files.iter().map(|f| f.2).sum();
+        let mut unreferenced_file_count = files.len();
+        let mut unreferenced_bytes = total_bytes;
+        if let Ok(map) = self.previews.lock() {
+            unreferenced_file_count = 0;
+            unreferenced_bytes = 0;
+            for (id, _, size, _) in &files {
+                if !map.contains_key(id) {
+                    unreferenced_file_count += 1;
+                    unreferenced_bytes = unreferenced_bytes.saturating_add(*size);
+                }
+            }
+        }
+        PreviewCacheStats {
+            file_count: files.len(),
+            total_bytes,
+            unreferenced_file_count,
+            unreferenced_bytes,
+        }
+    }
+
+    /// Removes preview PNGs on disk that are NOT referenced by the current session
+    /// (orphans from previous sessions). Active session previews are preserved.
+    pub fn remove_unreferenced_previews(&self) -> PreviewPruneReport {
+        let mut report = PreviewPruneReport::default();
+        let map = match self.previews.lock() {
+            Ok(m) => m,
+            Err(_) => return report,
+        };
+        for (id, path, size, _) in Self::scan_cache(&self.previews_dir) {
+            if map.contains_key(&id) {
+                continue;
+            }
+            if fs::remove_file(&path).is_ok() {
+                report.removed_files += 1;
+                report.freed_bytes = report.freed_bytes.saturating_add(size);
+            }
+        }
+        report
     }
 
     /// Validates an input image file without mutating it, registers an opaque `image_id`,
@@ -103,12 +255,7 @@ impl PreviewService {
                 format!("inspect_image_file `{}`: {e}", canonical.display()),
             )
         })?;
-        let (sha256, file_size_bytes) = sha256_file(&canonical).map_err(|e| {
-            DesktopError::internal(
-                "Kaynak görsel özeti (SHA-256) hesaplanamadı.",
-                e.to_string(),
-            )
-        })?;
+        let (sha256, file_size_bytes) = self.cached_file_sha256(&canonical)?;
 
         let display_name = canonical
             .file_name()
@@ -148,7 +295,24 @@ impl PreviewService {
         let mut map = self.images.lock().map_err(|_| {
             DesktopError::internal("Önizleme deposu kilidi alınamadı.", "images mutex poisoned")
         })?;
-        map.insert(image_id, RegisteredImage { info: info.clone() });
+        map.insert(
+            image_id,
+            RegisteredImage {
+                info: info.clone(),
+                insert_seq: seq,
+            },
+        );
+        // Bound in-memory image registrations (oldest evicted first; metadata only, no pixels).
+        while map.len() > MAX_REGISTERED_IMAGES {
+            let Some(oldest_key) = map
+                .iter()
+                .min_by_key(|(_, r)| r.insert_seq)
+                .map(|(k, _)| k.clone())
+            else {
+                break;
+            };
+            map.remove(&oldest_key);
+        }
         Ok(info)
     }
 
@@ -176,9 +340,7 @@ impl PreviewService {
     ) -> DesktopResult<PreviewDescriptor> {
         let clamped_edge = max_edge.clamp(MIN_ALLOWED_PREVIEW_EDGE, MAX_ALLOWED_PREVIEW_EDGE);
         let canonical = validate_existing_image_path(path)?;
-        let (file_sha, _) = sha256_file(&canonical).map_err(|e| {
-            DesktopError::internal("Önizleme kaynak dosyası okunamadı.", e.to_string())
-        })?;
+        let (file_sha, _) = self.cached_file_sha256(&canonical)?;
 
         let key_hash = short_sha256(&format!("{tag}:{file_sha}:{clamped_edge}"));
         let preview_id = format!("prv-{tag}-{key_hash}");
@@ -275,6 +437,41 @@ impl PreviewService {
         Ok(removed)
     }
 
+    /// Computes the SHA-256 of `canonical` cached by (path, size, mtime), avoiding repeated full
+    /// re-hashing of large immutable source/artifact files on every preview request.
+    fn cached_file_sha256(&self, canonical: &Path) -> DesktopResult<(String, u64)> {
+        let meta = fs::metadata(canonical).map_err(|e| {
+            DesktopError::internal("Önizleme kaynak dosyası okunamadı.", e.to_string())
+        })?;
+        let len = meta.len();
+        let mtime_ns = meta
+            .modified()
+            .ok()
+            .and_then(|t| t.duration_since(SystemTime::UNIX_EPOCH).ok())
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        if let Ok(cache) = self.file_hash_cache.lock()
+            && let Some((cached_len, cached_mtime, sha)) = cache.get(canonical)
+            && *cached_len == len
+            && *cached_mtime == mtime_ns
+        {
+            return Ok((sha.clone(), len));
+        }
+        let (sha, size) = sha256_file(canonical).map_err(|e| {
+            DesktopError::internal(
+                "Kaynak görsel özeti (SHA-256) hesaplanamadı.",
+                e.to_string(),
+            )
+        })?;
+        if let Ok(mut cache) = self.file_hash_cache.lock() {
+            if cache.len() >= MAX_CACHED_FILE_HASHES {
+                cache.clear();
+            }
+            cache.insert(canonical.to_path_buf(), (len, mtime_ns, sha.clone()));
+        }
+        Ok((sha, size))
+    }
+
     fn store_buffer_preview(
         &self,
         preview_id: &str,
@@ -284,6 +481,14 @@ impl PreviewService {
         max_edge: u32,
     ) -> DesktopResult<PreviewDescriptor> {
         validate_opaque_id(preview_id)?;
+        // Fast path: the exact same (tag, hardware seed, edge) preview was already rendered and
+        // its PNG is still on disk — skip resize + PNG encode + atomic write entirely.
+        if let Ok(map) = self.previews.lock()
+            && let Some(existing) = map.get(preview_id)
+            && existing.png_path.is_file()
+        {
+            return Ok(existing.descriptor.clone());
+        }
         fs::create_dir_all(&self.previews_dir).map_err(|e| {
             DesktopError::internal(
                 "Önizleme önbellek klasörü oluşturulamadı.",
@@ -345,6 +550,14 @@ impl PreviewService {
                 png_path,
                 descriptor: descriptor.clone(),
             },
+        );
+        // Enforce bounded cache retention (oldest evicted first, current preview always kept).
+        let _ = Self::enforce_preview_cache_budget(
+            &self.previews_dir,
+            &mut map,
+            Some(preview_id),
+            PREVIEW_CACHE_MAX_FILES,
+            PREVIEW_CACHE_MAX_BYTES,
         );
         Ok(descriptor)
     }

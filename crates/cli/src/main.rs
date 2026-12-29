@@ -78,7 +78,7 @@ use typesetting_cmd::{
     name = "ruhmanga",
     version = APP_VERSION,
     about = APP_DESCRIPTION,
-    long_about = "RuhManga AI Studio CLI.\n\nCurrent stage (Task 011): isolated native ONNX vision worker (`ruhmanga-vision-worker`), Windows Job Objects, real-time hardware telemetry, dynamic resource budgets, GPU/CPU scheduler, model lifecycle & OOM recovery (`ruhmanga hardware`, `ruhmanga resources`, `ruhmanga workers`), plus end-to-end automated manga/manhwa/webtoon Turkish translation pipeline (`ruhmanga run`, `ruhmanga pipeline`, `ruhmanga jobs`), and all standalone engines.\nDesktop GUI is not implemented yet."
+    long_about = "RuhManga AI Studio CLI.\n\nProduction-hardened local-first Rust manga/manhwa/webtoon Turkish translation studio: isolated ONNX vision worker (`ruhmanga-vision-worker`), Windows Job Objects, live hardware telemetry, bounded cache & storage retention, SQLite v7 series memory & batch queue, interactive non-destructive editor, publication pipeline (`ruhmanga.net` profiles/watermarks/WebP/ZIP), quality assurance engine (`ruhmanga quality`), and standalone Tauri 2 desktop GUI (`ruhmanga-desktop`)."
 )]
 struct Cli {
     /// Optional explicit path to the ONNX Runtime dynamic library (`onnxruntime.dll`).
@@ -570,6 +570,11 @@ struct CapabilitiesStatus {
     typesetting: &'static str,
     pipeline: &'static str,
     resources_and_worker: &'static str,
+    editor: &'static str,
+    storage_and_memory: &'static str,
+    batch_processing: &'static str,
+    publication: &'static str,
+    quality_assurance: &'static str,
     desktop_gui: &'static str,
 }
 
@@ -800,9 +805,14 @@ fn capabilities_status() -> CapabilitiesStatus {
         inpainting: "READY (translation-aware authorization, adaptive SolidFill/Gradient/Classical/LaMa ONNX inpainting, pixel integrity, reversible patches)",
         translation: "READY (local GGUF / llama.cpp Hy-MT3 & Qwen3.5, Turkish fansub profiles, glossary, context, quality control, cache)",
         typesetting: "READY (pure-Rust Cosmic Text + tiny-skia Turkish typesetting, bundled OFL fonts, shape-aware layout, transactional rollback, non-destructive layers)",
-        pipeline: "READY (end-to-end single-command orchestration, job checkpoints, crash recovery, stage cache, incremental edits, final validation)",
+        pipeline: "READY (end-to-end single-command orchestration, job checkpoints, crash recovery, bounded stage cache, incremental edits, final validation)",
         resources_and_worker: "READY (isolated ruhmanga-vision-worker, Windows Job Objects, live telemetry, GPU/CPU scheduler, model lifecycle, OOM recovery)",
-        desktop_gui: "NOT IMPLEMENTED",
+        editor: "READY (non-destructive revisioned editor, original-resolution masks, clone stamp, bounded undo/redo, long-webtoon tiles, authoritative Rust export)",
+        storage_and_memory: "READY (bundled SQLite 3.55.0 WAL/FK/FTS5 schema v7, series/chapter/page hierarchy, locked glossary, translation memory, online backup/restore)",
+        batch_processing: "READY (multi-chapter folder/ZIP/CBZ import, archive security, natural sorting, persistent SQLite queue, crash recovery, verified ZIP/CBZ export)",
+        publication: "READY (3-layer non-destructive publication pipeline, PNG/Turkish watermarks, encoder-aware webtoon slicing, libwebp/PNG/JPEG, verified ZIP, LocalExportOnly)",
+        quality_assurance: "READY (8-stage deterministic & measured QA engine, SuggestOnly auto-correction with Undo rollback, incremental cache, non-bypassable publication quality gate)",
+        desktop_gui: "READY (Tauri 2 + React 19 + Konva.js Turkish desktop studio, 13 screens, bounded preview protocol, storage management, zero in-process ONNX)",
     }
 }
 
@@ -1744,6 +1754,31 @@ fn format_doctor_report(payload: &DoctorPayload) -> String {
         out,
         "  Worker / Res   : {}",
         payload.capabilities_status.resources_and_worker
+    );
+    let _ = writeln!(
+        out,
+        "  Editor         : {}",
+        payload.capabilities_status.editor
+    );
+    let _ = writeln!(
+        out,
+        "  Storage/Memory : {}",
+        payload.capabilities_status.storage_and_memory
+    );
+    let _ = writeln!(
+        out,
+        "  Batch Queue    : {}",
+        payload.capabilities_status.batch_processing
+    );
+    let _ = writeln!(
+        out,
+        "  Publication    : {}",
+        payload.capabilities_status.publication
+    );
+    let _ = writeln!(
+        out,
+        "  Quality Engine : {}",
+        payload.capabilities_status.quality_assurance
     );
     let _ = writeln!(
         out,

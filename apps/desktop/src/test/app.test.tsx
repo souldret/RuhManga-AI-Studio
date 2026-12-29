@@ -133,6 +133,28 @@ vi.mock("../services/tauriApi", () => {
         installed_or_partial_count: 8,
         total_registered_count: 14,
       }),
+      getStorageReport: vi.fn().mockResolvedValue({
+        models_bytes: 7300000000,
+        jobs_bytes: 17000000,
+        pipeline_cache_bytes: 10485760,
+        previews_bytes: 2097152,
+        previews_file_count: 12,
+        unreferenced_preview_files: 4,
+        unreferenced_preview_bytes: 524288,
+        database_bytes: 819200,
+        free_disk_bytes: 40000000000,
+        min_free_disk_reserve_bytes: 10737418240,
+        low_disk_warning: false,
+        preview_cache_max_files: 256,
+        preview_cache_max_bytes: 268435456,
+        pipeline_cache_max_bytes: 2147483648,
+      }),
+      clearUnreferencedPreviewCache: vi
+        .fn()
+        .mockResolvedValue({ removed_files: 4, freed_bytes: 524288 }),
+      clearPipelineStageCache: vi
+        .fn()
+        .mockResolvedValue({ removed_entries: 6, freed_bytes: 10485760 }),
       listFonts: vi.fn().mockResolvedValue([
         {
           family: "Balsamiq Sans",
@@ -271,10 +293,10 @@ describe("RuhManga AI Studio Desktop Frontend", () => {
     expect(screen.getByText("Manga veya Webtoon Görseli Yükleyin")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /İşlem Geçmişi/ }));
-    expect(screen.getByText("sayfa_01.png")).toBeInTheDocument();
+    expect(await screen.findByText("sayfa_01.png")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Model Merkezi" }));
-    expect(screen.getByText("RT-DETR v2 Detector")).toBeInTheDocument();
+    expect(await screen.findByText("RT-DETR v2 Detector")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Font Kütüphanesi" }));
     await waitFor(() =>
@@ -283,10 +305,10 @@ describe("RuhManga AI Studio Desktop Frontend", () => {
     expect(screen.getByText("Tam Türkçe")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Performans" }));
-    expect(screen.getByText(/WDDM driver reports N\/A/)).toBeInTheDocument();
+    expect(await screen.findByText(/WDDM driver reports N\/A/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Ayarlar" }));
-    expect(screen.getByRole("button", { name: "Ayarları Kaydet" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Ayarları Kaydet" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Sorun Giderme" }));
     await waitFor(() => expect(screen.getByText("Doğrulandı (Yalıtılmış)")).toBeInTheDocument());
@@ -349,6 +371,6 @@ describe("RuhManga AI Studio Desktop Frontend", () => {
     });
     expect(screen.getByText("Model yerel olarak kurulu değil.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Model Merkezini Aç" }));
-    expect(screen.getByRole("heading", { name: "Model Merkezi" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Model Merkezi" })).toBeInTheDocument();
   });
 });

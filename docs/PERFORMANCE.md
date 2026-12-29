@@ -245,3 +245,14 @@ Measured on Windows 11 Pro x64 (Ryzen 5 5500, 15.87 GiB RAM, `cargo run --releas
 - **Controlled Correction A/B/C/D Modes**: Mode A `26.68 ms`, Mode B (`SuggestOnly`) `24.66 ms`, Mode C (candidate proposal) `2.46 ms`, Mode D (approved correction + recheck) `81.23 ms`, `100%` manual edit preservation, `0` unauthorized pixel changes.
 - **Controlled 8-Category Defect Precision / Recall / F1**: Detection `0.923 / 1.000 / 0.960`, OCR `1.000 / 0.900 / 0.947`, Translation `1.000 / 0.917 / 0.957`, Segmentation / Terminology / Cleaner / Typesetting / Publication `1.000 / 1.000 / 1.000`.
 - Full tables, real FP/FN examples, CER fixtures, and real `Chapter_101`/`Chapter_102` QA results are recorded in [QUALITY_BENCHMARKS.md](QUALITY_BENCHMARKS.md).
+
+## Task 018 — Production Hardening, Bounded Cache & Frontend Bundle Benchmarks (`--release`)
+
+Measured via `task018_cache_bench`, `task018_preview_bench`, Vite production build, and live `ruhmanga-desktop.exe` (`outputs/task018_review/*.json`):
+- **Frontend Initial JS Chunk (`React.lazy` code-splitting)**: `599.17 kB` (`157.52 kB` gzip) -> **`329.11 kB`** (`96.66 kB` gzip, **`-45.07%`** raw); Vite `>500 kB` chunk warning eliminated.
+- **LTO-thin + Symbol-Stripped Release Executables**: `ruhmanga.exe` `28.48 -> 27.84 MiB`, `ruhmanga-desktop.exe` `34.56 -> 34.33 MiB`, `ruhmanga-vision-worker.exe` `5.42 MiB`.
+- **Bounded Stage Cache (`40` iters, `1 MiB` budget)**: store+prune median `20.66 ms` (`p95 25.46 ms`), verified hit lookup median **`0.542 ms`** (`p95 0.731 ms`), `988,140 B` (`within_budget = true`).
+- **Bounded Quality SQLite Cache (`4,096 -> 3,072` rows)**: prune write `9.19 ms`, lookup **`0.029 ms`**.
+- **50-Cycle Memory Stability**: Private Commit delta **`0 bytes`** (`3,317,760 -> 3,317,760 B`), Working Set delta `+118.8 KiB`.
+- **`1080×5000` Webtoon Preview Cache**: Uncached resize+PNG `53.57 ms` vs warm buffer hit **`0.040 ms`** (**`1,330.9×`**), warm file hit `0.194 ms` (`p95 0.323 ms`), `get_storage_report` `5.75 ms`, `DesktopAppState` init `914.93 ms`.
+- **Clean Desktop Shutdown (Warm)**: `59.6–89.5 ms` (`EXITED_CLEAN=True`), idle `40.4 MiB` WS / `13.8 MiB` Private, `0` orphan processes. See [PRODUCTION_READINESS.md](PRODUCTION_READINESS.md).

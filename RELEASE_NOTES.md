@@ -1,0 +1,23 @@
+# RuhManga AI Studio — Release Notes (`v1.0.0-rc.1`)
+
+**Release Channel**: Release Candidate (`1.0.0-rc.1`)  
+**Target Platform**: Windows x64 (`windows-x86_64`)  
+**Code Signing**: Unsigned (verify integrity via `SHA256SUMS.txt`; Windows SmartScreen warning may appear on first launch)
+
+## Highlights
+- Complete offline-first, Rust-powered manga/manhwa/manhua Turkish translation studio (zero runtime Python dependency).
+- Native Windows x64 NSIS user-level installer (`Turkish` + `English`) and self-contained Portable ZIP distribution (`portable.toml` isolated data + optional shared model directory reuse).
+- Isolated native vision worker (`ruhmanga-vision-worker.exe`) bound to Windows Job Objects (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`) — zero in-process ONNX Runtime in the desktop UI.
+- 13 Turkish desktop screens: `Genel Bakış`, `Çeviri Stüdyosu`, `Görsel Editör`, `Toplu İşlemler`, `Yayın Merkezi`, `Kalite Kontrol`, `Seri Kütüphanesi`, `İşlem Geçmişi`, `Model Merkezi`, `Font Kütüphanesi`, `Performans`, `Ayarlar` (with `Depolama Yönetimi`), and `Sorun Giderme` (with `Hakkında`).
+
+## Supported Source Languages (→ Turkish)
+- Japanese (`manga-ocr-base-onnx` / `manga-ocr-2025-onnx`)
+- Korean (`paddle-ocr-v5-korean`)
+- Simplified & Traditional Chinese (`paddle-ocr-v5-chinese`)
+- English (`paddle-ocr-v5-english`)
+
+## Known Limitations (`1.0.0-rc.1`)
+- **ONNX CUDA CNN Acceleration**: Requires host `cudnn64_9.dll` for vision models; when absent, `Auto` mode safely executes vision models on CPU EP while `llama.cpp` uses NVIDIA CUDA 13 offload directly.
+- **Independent Semantic Quality Evaluator**: Requires a separate general-purpose local GGUF model (e.g. `qwen3.5-9b-q4-k-m`); when not installed, semantic verification honestly reports `Unavailable`.
+- **Live `ruhmanga.net` Upload**: Defaults to `LocalExportOnly` until official site API documentation is provided; local verified WebP/PNG/JPEG/ZIP publication packages are fully functional.
+- **Unsigned Binaries & Clean-VM Testing**: Release candidate binaries are unsigned and verified via isolated host install/portable runs rather than a separate clean Windows VM.

@@ -1027,6 +1027,13 @@ pub fn get_cached_rule(
     }
 }
 
+/// Bounded row retention for the regenerable incremental quality-check cache (Task 018).
+///
+/// Quality reports/issues/evidence are persisted separately in their own tables and are never
+/// pruned by this limit; only re-computable per-rule cache payloads are bounded.
+pub const QUALITY_CHECK_CACHE_MAX_ROWS: i64 = 4096;
+pub const QUALITY_CHECK_CACHE_PRUNE_TO_ROWS: i64 = 3072;
+
 pub fn put_cached_rule(
     db: &StorageDatabase,
     cache_key: &str,
@@ -1054,6 +1061,22 @@ pub fn put_cached_rule(
             ],
         )
         .map_err(StorageError::from_rusqlite)?;
+        // Bounded retention: prune oldest cache rows only when the table exceeds the hard cap.
+        let row_count: i64 = c
+            .query_row("SELECT COUNT(*) FROM quality_check_cache", [], |r| r.get(0))
+            .map_err(StorageError::from_rusqlite)?;
+        if row_count > QUALITY_CHECK_CACHE_MAX_ROWS {
+            c.execute(
+                "DELETE FROM quality_check_cache
+                 WHERE cache_key NOT IN (
+                     SELECT cache_key FROM quality_check_cache
+                     ORDER BY created_unix_ms DESC, cache_key DESC
+                     LIMIT ?1
+                 )",
+                params![QUALITY_CHECK_CACHE_PRUNE_TO_ROWS],
+            )
+            .map_err(StorageError::from_rusqlite)?;
+        }
         Ok(())
     })?;
     Ok(())

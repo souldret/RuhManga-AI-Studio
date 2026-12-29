@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { RotateCcw, Save } from "lucide-react";
 import { DatabaseBackupPanel } from "../features/memory/panels/DatabaseBackupPanel";
+import { StorageManagementPanel } from "../components/StorageManagementPanel";
 import { useDesktopStore } from "../stores/useDesktopStore";
 import type {
   ComputeDevice,
@@ -319,6 +320,8 @@ export function SettingsPage() {
           </div>
         </div>
       )}
+
+      <StorageManagementPanel />
 
       <DatabaseBackupPanel />
     </div>

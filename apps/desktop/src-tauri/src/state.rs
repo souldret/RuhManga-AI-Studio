@@ -29,17 +29,17 @@ use ruhmanga_models::{
 };
 use ruhmanga_ocr::OcrLanguage;
 use ruhmanga_pipeline::{
-    CancellationToken, EventBus, JobId, JobListEntry, JobManifest, JobState, JobStatus,
-    PipelineConfig, PipelineEvent, PipelineEventKind, PipelinePreset, PipelineRequest,
-    PipelineResult, PipelineStage, PipelineWorkspacePaths, PreflightReport,
-    StudioBackendController, WorkerSupervisorSnapshot, resolve_vision_worker_executable,
-    write_bytes_atomically,
+    CancellationToken, DEFAULT_STAGE_CACHE_MAX_BYTES, EventBus, JobId, JobListEntry, JobManifest,
+    JobState, JobStatus, PipelineConfig, PipelineEvent, PipelineEventKind, PipelinePreset,
+    PipelineRequest, PipelineResult, PipelineStage, PipelineStageCache, PipelineWorkspacePaths,
+    PreflightReport, StudioBackendController, WorkerSupervisorSnapshot,
+    resolve_vision_worker_executable, write_bytes_atomically,
 };
 use ruhmanga_publication::{PublicationService, PublicationWorkspacePaths};
 use ruhmanga_quality::{QualityService, QualityWorkspacePaths};
 use ruhmanga_resources::{
     ExtendedHardwareInfo, HardwareRecommendation, LifecycleStatistics, MemoryPressureLevel,
-    PerformanceDiagnosticsSnapshot, ResourceBudget, TelemetrySample,
+    PerformanceDiagnosticsSnapshot, ResourceBudget, TelemetrySample, available_disk_space_for_path,
 };
 use ruhmanga_translation::{TranslationProfile, discover_llama_server_executable};
 use ruhmanga_typesetting::{
@@ -52,8 +52,8 @@ use tracing::{info, warn};
 
 use crate::error::{DesktopError, DesktopResult, redact_secrets};
 use crate::preview::{
-    DEFAULT_PREVIEW_MAX_EDGE, ImportedImageInfo, PreviewDescriptor, PreviewService,
-    create_font_preview_canvas, validate_safe_export_path,
+    DEFAULT_PREVIEW_MAX_EDGE, ImportedImageInfo, PREVIEW_CACHE_MAX_BYTES, PREVIEW_CACHE_MAX_FILES,
+    PreviewDescriptor, PreviewService, create_font_preview_canvas, validate_safe_export_path,
 };
 use crate::settings::{
     AppPathsInfo, DESKTOP_SETTINGS_SCHEMA_VERSION, DesktopOutputFormat, DesktopSettings,
@@ -66,11 +66,18 @@ use crate::settings::{
 pub struct AppInfo {
     pub name: String,
     pub version: String,
+    pub release_channel: String,
+    pub git_commit: String,
     pub settings_schema_version: u32,
+    pub database_schema_version: u32,
+    pub worker_protocol_version: u32,
     pub os: String,
     pub arch: String,
     pub offline_capable: bool,
     pub isolated_vision_worker: bool,
+    pub portable_mode: bool,
+    pub website: String,
+    pub operation_mode: String,
     pub ui_language: String,
 }
 
@@ -261,6 +268,42 @@ pub struct ShutdownReport {
     pub elapsed_ms: f64,
 }
 
+/// Minimum free disk reserve before the UI shows a low-disk warning (Task 018).
+pub const MIN_FREE_DISK_RESERVE_BYTES: u64 = 10 * 1024 * 1024 * 1024;
+
+/// Per-category local storage usage report (read-only inspection; never deletes user data).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DesktopStorageReport {
+    pub models_bytes: u64,
+    pub jobs_bytes: u64,
+    pub pipeline_cache_bytes: u64,
+    pub previews_bytes: u64,
+    pub previews_file_count: usize,
+    pub unreferenced_preview_files: usize,
+    pub unreferenced_preview_bytes: u64,
+    pub database_bytes: u64,
+    pub free_disk_bytes: Option<u64>,
+    pub min_free_disk_reserve_bytes: u64,
+    pub low_disk_warning: bool,
+    pub preview_cache_max_files: usize,
+    pub preview_cache_max_bytes: u64,
+    pub pipeline_cache_max_bytes: u64,
+}
+
+/// Result of removing regenerable unreferenced preview cache files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PreviewCacheClearReport {
+    pub removed_files: usize,
+    pub freed_bytes: u64,
+}
+
+/// Result of clearing the regenerable pipeline stage cache.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct StageCacheClearReport {
+    pub removed_entries: usize,
+    pub freed_bytes: u64,
+}
+
 /// Event emitted to frontend on model download progress.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ModelDownloadProgressEvent {
@@ -439,14 +482,30 @@ impl DesktopAppState {
 
     #[must_use]
     pub fn app_info(&self) -> AppInfo {
+        let external_api = self
+            .settings
+            .lock()
+            .map(|s| s.external_api_enabled)
+            .unwrap_or(false);
         AppInfo {
             name: APP_NAME.to_owned(),
             version: APP_VERSION.to_owned(),
+            release_channel: env!("RUHMANGA_RELEASE_CHANNEL").to_owned(),
+            git_commit: env!("RUHMANGA_GIT_COMMIT").to_owned(),
             settings_schema_version: DESKTOP_SETTINGS_SCHEMA_VERSION,
+            database_schema_version: ruhmanga_storage::LATEST_SCHEMA_VERSION,
+            worker_protocol_version: 1,
             os: std::env::consts::OS.to_owned(),
             arch: std::env::consts::ARCH.to_owned(),
             offline_capable: true,
             isolated_vision_worker: true,
+            portable_mode: self.paths.portable_mode,
+            website: "https://ruhmanga.net".to_owned(),
+            operation_mode: if external_api {
+                "Yerel + İsteğe Bağlı Harici API".to_owned()
+            } else {
+                "Yerel / Çevrimdışı".to_owned()
+            },
             ui_language: "tr".to_owned(),
         }
     }
@@ -1279,6 +1338,123 @@ impl DesktopAppState {
     }
 
     // -----------------------------------------------------------------------
+    // Storage Management (Task 018 — read-only inspection + safe regenerable cleanup)
+    // -----------------------------------------------------------------------
+
+    /// Inspects per-category local disk usage without deleting or mutating any user data.
+    pub fn storage_report(&self) -> DesktopStorageReport {
+        let usage = self.model_storage_usage();
+        let jobs_bytes = directory_size_bytes(&self.paths.jobs_dir);
+        let pipeline_cache_bytes =
+            PipelineStageCache::new(self.paths.cache_dir.clone()).total_size_bytes();
+        let preview_stats = self.preview.disk_stats();
+        let db_path = self.memory.database().db_path().to_path_buf();
+        let database_bytes = file_with_sidecars_size(&db_path);
+        let free_disk_bytes = available_disk_space_for_path(&self.paths.app_data_dir);
+        let low_disk_warning =
+            free_disk_bytes.is_some_and(|free| free < MIN_FREE_DISK_RESERVE_BYTES);
+
+        DesktopStorageReport {
+            models_bytes: usage.total_installed_bytes,
+            jobs_bytes,
+            pipeline_cache_bytes,
+            previews_bytes: preview_stats.total_bytes,
+            previews_file_count: preview_stats.file_count,
+            unreferenced_preview_files: preview_stats.unreferenced_file_count,
+            unreferenced_preview_bytes: preview_stats.unreferenced_bytes,
+            database_bytes,
+            free_disk_bytes,
+            min_free_disk_reserve_bytes: MIN_FREE_DISK_RESERVE_BYTES,
+            low_disk_warning,
+            preview_cache_max_files: PREVIEW_CACHE_MAX_FILES,
+            preview_cache_max_bytes: PREVIEW_CACHE_MAX_BYTES,
+            pipeline_cache_max_bytes: DEFAULT_STAGE_CACHE_MAX_BYTES,
+        }
+    }
+
+    /// Removes ONLY regenerable preview PNGs from previous sessions that are not referenced by
+    /// the active UI session. User jobs/outputs/sources/database/models are never touched.
+    pub fn clear_unreferenced_preview_cache(&self) -> PreviewCacheClearReport {
+        let report = self.preview.remove_unreferenced_previews();
+        PreviewCacheClearReport {
+            removed_files: report.removed_files,
+            freed_bytes: report.freed_bytes,
+        }
+    }
+
+    /// Clears regenerable pipeline **stage cache** entries (`data/cache/pipeline/<stage>/<key>`).
+    /// Refused while any AI job/batch is active so running work is never disrupted.
+    pub fn clear_pipeline_stage_cache(&self) -> DesktopResult<StageCacheClearReport> {
+        if self.has_any_active_work() {
+            return Err(DesktopError::conflict(
+                "Aktif bir işlem sürerken aşama önbelleği temizlenemez.",
+                "stage cache clear rejected: active job or batch in progress",
+            ));
+        }
+        let root = &self.paths.cache_dir;
+        let mut removed_entries = 0usize;
+        let mut freed_bytes = 0u64;
+        let Ok(children) = fs::read_dir(root) else {
+            return Ok(StageCacheClearReport {
+                removed_entries,
+                freed_bytes,
+            });
+        };
+        // Only recognized pipeline stage directories are eligible for removal.
+        let cacheable_stage_dirs = [
+            "validate_input",
+            "detect",
+            "segment",
+            "recognize",
+            "translate",
+            "clean",
+            "typeset",
+            "validate_output",
+            "finalize",
+        ];
+        for child in children.flatten() {
+            let path = child.path();
+            let Ok(meta) = fs::symlink_metadata(&path) else {
+                continue;
+            };
+            if !meta.file_type().is_dir() {
+                continue;
+            }
+            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            if !cacheable_stage_dirs.contains(&name) {
+                continue;
+            }
+            let Ok(entries) = fs::read_dir(&path) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let entry_path = entry.path();
+                let Ok(entry_meta) = fs::symlink_metadata(&entry_path) else {
+                    continue;
+                };
+                if !entry_meta.file_type().is_dir() || !entry_path.join("entry.json").is_file() {
+                    continue;
+                }
+                let size = directory_size_bytes(&entry_path);
+                if fs::remove_dir_all(&entry_path).is_ok() {
+                    removed_entries += 1;
+                    freed_bytes = freed_bytes.saturating_add(size);
+                }
+            }
+        }
+        info!(
+            removed_entries,
+            freed_bytes, "cleared regenerable pipeline stage cache entries"
+        );
+        Ok(StageCacheClearReport {
+            removed_entries,
+            freed_bytes,
+        })
+    }
+
+    // -----------------------------------------------------------------------
     // Font Management (Real FontManager + Real Cosmic-Text Turkish Preview!)
     // -----------------------------------------------------------------------
 
@@ -2017,4 +2193,37 @@ fn infer_format_from_ext(path: &Path) -> DesktopOutputFormat {
         Some("jpg" | "jpeg") => DesktopOutputFormat::Jpeg,
         _ => DesktopOutputFormat::Png,
     }
+}
+
+/// Recursively computes total regular-file bytes under `dir` (skips symlinks/junctions).
+fn directory_size_bytes(dir: &Path) -> u64 {
+    let mut total = 0u64;
+    let Ok(entries) = fs::read_dir(dir) else {
+        return 0;
+    };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        let Ok(meta) = fs::symlink_metadata(&path) else {
+            continue;
+        };
+        if meta.file_type().is_dir() {
+            total = total.saturating_add(directory_size_bytes(&path));
+        } else if meta.file_type().is_file() {
+            total = total.saturating_add(meta.len());
+        }
+    }
+    total
+}
+
+/// Computes SQLite main file + `-wal` / `-shm` sidecar bytes.
+fn file_with_sidecars_size(db_path: &Path) -> u64 {
+    let mut total = fs::metadata(db_path).map(|m| m.len()).unwrap_or(0);
+    for suffix in ["-wal", "-shm"] {
+        let mut os = db_path.as_os_str().to_os_string();
+        os.push(suffix);
+        if let Ok(meta) = fs::metadata(PathBuf::from(os)) {
+            total = total.saturating_add(meta.len());
+        }
+    }
+    total
 }

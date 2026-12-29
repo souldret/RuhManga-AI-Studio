@@ -7,6 +7,7 @@ import type { DesktopDiagnosticsBundle, ScreenId } from "../types/backend";
 export function DiagnosticsPage() {
   const setScreen = useDesktopStore((s) => s.setScreen);
   const pushToast = useDesktopStore((s) => s.pushToast);
+  const appInfo = useDesktopStore((s) => s.appInfo);
 
   const [bundle, setBundle] = useState<DesktopDiagnosticsBundle | null>(null);
   const [loading, setLoading] = useState(false);
@@ -143,6 +144,41 @@ export function DiagnosticsPage() {
                 ))}
               </tbody>
             </table>
+          </div>
+
+          <div className="card">
+            <h2 className="card-title">Hakkında — {appInfo?.name ?? "RuhManga AI Studio"}</h2>
+            <div className="grid-3" style={{ fontSize: 12.5 }}>
+              <div>
+                <div className="stat-label">Sürüm ve Kanal</div>
+                <div style={{ fontWeight: 600 }}>
+                  v{appInfo?.version ?? "1.0.0-rc.1"} ({appInfo?.release_channel ?? "release_candidate"})
+                </div>
+                <div style={{ color: "var(--text-secondary)", fontSize: 11.5 }}>
+                  Derleme revizyonu: {appInfo?.git_commit ?? "yerel"}
+                </div>
+              </div>
+              <div>
+                <div className="stat-label">Altyapı Sürümleri</div>
+                <div style={{ fontWeight: 600 }}>
+                  SQLite Şema v{appInfo?.database_schema_version ?? 7} · Worker Protokolü v
+                  {appInfo?.worker_protocol_version ?? 1}
+                </div>
+                <div style={{ color: "var(--text-secondary)", fontSize: 11.5 }}>
+                  Hedef: {appInfo?.os ?? "windows"} / {appInfo?.arch ?? "x86_64"} ·{" "}
+                  {appInfo?.portable_mode ? "Taşınabilir (Portable)" : "Kurulu (Standard)"}
+                </div>
+              </div>
+              <div>
+                <div className="stat-label">Çalışma Modu ve Web Sitesi</div>
+                <div style={{ fontWeight: 600 }}>
+                  {appInfo?.operation_mode ?? "Yerel / Çevrimdışı"}
+                </div>
+                <div style={{ color: "var(--text-secondary)", fontSize: 11.5 }}>
+                  Web sitesi: {appInfo?.website ?? "https://ruhmanga.net"}
+                </div>
+              </div>
+            </div>
           </div>
         </>
       )}

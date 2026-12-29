@@ -1,0 +1,7 @@
+RuhManga AI Studio (v1.0.0-rc.1)
+Website: https://ruhmanga.net
+Repository: https://github.com/souldret/RuhManga-AI-Studio
+
+This distribution contains original Rust/TypeScript software and permissive open-source dependencies.
+Bundled fonts are licensed under SIL Open Font License 1.1 (OFL-1.1).
+AI model weights are NOT included in this package and remain subject to their respective upstream licenses.

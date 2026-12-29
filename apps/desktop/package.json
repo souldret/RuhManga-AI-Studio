@@ -1,7 +1,7 @@
 {
   "name": "ruhmanga-desktop",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0-rc.1",
   "description": "RuhManga AI Studio — Native Windows Desktop Application (Tauri 2 + React + TypeScript)",
   "type": "module",
   "scripts": {

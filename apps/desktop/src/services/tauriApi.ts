@@ -11,6 +11,7 @@ import type {
   DesktopModelEntry,
   DesktopOutputFormat,
   DesktopSettings,
+  DesktopStorageReport,
   ExportOutputReport,
   FontDescriptor,
   FontPreviewOutput,
@@ -23,9 +24,11 @@ import type {
   PerformanceDiagnosticsSnapshot,
   PipelineEvent,
   PreflightReport,
+  PreviewCacheClearReport,
   PreviewDescriptor,
   RuntimeStatusSummary,
   SettingsValidationReport,
+  StageCacheClearReport,
   StartupStatus,
   WorkerSupervisorSnapshot,
 } from "../types/backend";
@@ -125,6 +128,11 @@ export const tauriApi = {
   verifyModel: (modelId: string) => invoke<unknown>("verify_model", { modelId }),
   removeModel: (modelId: string) => invoke<void>("remove_model", { modelId }),
   getModelStorageUsage: () => invoke<ModelStorageUsage>("get_model_storage_usage"),
+  getStorageReport: () => invoke<DesktopStorageReport>("get_storage_report"),
+  clearUnreferencedPreviewCache: () =>
+    invoke<PreviewCacheClearReport>("clear_unreferenced_preview_cache"),
+  clearPipelineStageCache: () =>
+    invoke<StageCacheClearReport>("clear_pipeline_stage_cache"),
 
   listFonts: (includeSystemFonts?: boolean) =>
     invoke<FontDescriptor[]>("list_fonts", { includeSystemFonts }),

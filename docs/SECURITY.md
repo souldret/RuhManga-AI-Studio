@@ -129,3 +129,9 @@ When isolated AI worker processes are introduced in future tasks:
 - **Manual Edit & Stale Revision Protection**: Auto-correction defaults strictly to `SuggestOnly`, rejects stale editor revisions (`expected_revision`), never overwrites manual/locked translations, caps automatic attempts at `2`, and rolls back via Task 013 Editor Undo if a correction introduces any new Critical defect.
 - **Strict Offline Verification & Typed IPC**: Quality checks run 100% offline with zero network calls and zero direct ONNX Runtime loading in the main desktop process; all 23 Tauri quality IPC commands are narrow typed handlers with zero generic SQL or arbitrary path exposure; visual evidence heatmaps stream exclusively through validated opaque `ruhmanga-preview://` handles.
 - **Independent Local Semantic Verification Guard**: Rejects self-evaluation and specialized translation models (`hy-mt3-*`) and honestly reports `Unavailable` when no separate local general-purpose evaluator LLM is installed.
+
+## Task 018 — Production Security & Dependency Audit Summary
+
+- **Rust Safety Audit**: Verified zero production `unwrap()`/`expect()`/`panic!()`/`todo!()`/`unimplemented!()` and zero unbounded channels across all 22 workspace crates; only `crates/resources/src/win32_job.rs` contains localized audited `#[allow(unsafe_code)]` Win32 Job Object / memory query FFI.
+- **Frontend Dependency Audit**: `npm audit --omit=dev` reported **`0` vulnerabilities** (`info: 0, low: 0, moderate: 0, high: 0, critical: 0`) across 16 production dependencies (`cargo-audit` not installed locally; reported honestly without unsolicited installs).
+- **Storage Safety**: `Depolama Yönetimi` clears only regenerable caches (`previews/`, `cache/pipeline/`) with explicit user confirmation and never deletes models, original sources, translated masters, SQLite DBs, or backups.

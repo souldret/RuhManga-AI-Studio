@@ -1,0 +1,30 @@
+RuhManga AI Studio — Third-Party Licenses Summary (v1.0.0-rc.1)
+================================================================
+
+RuhManga AI Studio is built on open-source Rust, JavaScript/TypeScript, and native runtime components.
+All runtime dependencies use permissive open-source licenses (MIT, Apache-2.0, BSD-3-Clause, Zlib, SIL OFL-1.1).
+Zero GPL/AGPL runtime dependencies are linked into RuhManga AI Studio.
+
+1. Core Rust & Desktop Stack
+- Tauri 2 (tauri, tauri-plugin-dialog, tauri-plugin-single-instance): MIT OR Apache-2.0
+- ort (ONNX Runtime Rust bindings): MIT OR Apache-2.0
+- rusqlite (bundled SQLite 3.55.0): MIT (SQLite itself is Public Domain)
+- image / imageproc / png / jpeg / webp (libwebp-sys): MIT / Apache-2.0 / BSD-3-Clause
+- cosmic-text / swash / skrifa / tiny-skia / fontdb: MIT OR Apache-2.0
+- zip / walkdir / serde / serde_json / sha2 / thiserror / tracing / ureq / sysinfo / directories: MIT / Apache-2.0 / Unlicense
+
+2. Frontend Stack (Embedded in Desktop Executable)
+- React 19 & React DOM: MIT
+- Konva.js 10 & React Konva 19: MIT
+- Zustand 5: MIT
+- Lucide React (UI Icons): ISC
+
+3. Bundled Typography (assets/fonts/)
+- Balsamiq Sans (Regular, Bold, Italic, BoldItalic): SIL Open Font License 1.1 (see assets/fonts/OFL-balsamiqsans.txt)
+- Patrick Hand: SIL Open Font License 1.1 (see assets/fonts/OFL-patrickhand.txt)
+- Bangers: SIL Open Font License 1.1 (see assets/fonts/OFL-bangers.txt)
+- Roboto Condensed: SIL Open Font License 1.1 (see assets/fonts/OFL-robotocondensed.txt)
+
+4. Native Runtimes & AI Models
+- See RUNTIME_LICENSES.md for ONNX Runtime, llama.cpp, CUDA/cuDNN, and Microsoft VC++/WebView2 terms.
+- See MODEL_LICENSES.md for individual AI model weight licenses (downloaded separately via Model Center).

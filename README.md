@@ -6,7 +6,7 @@ The project is built from scratch with an original modular Rust architecture tar
 
 ## Current Development Status
 
-**Active Stage**: `Task 017 — Advanced Quality Assurance Engine, AI-Assisted Translation Verification, Visual Defect Detection, Controlled Auto-Correction & Publication Quality Gates` (Completed — `ruhmanga-quality`, SQLite Migration `0007`, 8-Stage Deterministic & Measured QA Rules, Independent Local Semantic Evaluator Guard, Controlled Suggest-Only Auto-Correction with Task 013 Undo Rollback, Incremental Cache Recheck, `QualityGate` Publication Integration, CLI `quality`, 23 Typed Tauri IPC Commands, and Turkish `Kalite Kontrol` Desktop Center)
+**Active Stage**: `Task 019 — Windows Installer, Portable Distribution, Native Runtime Packaging, Final Release Validation & Production Delivery` (`v1.0.0-rc.1` Release Candidate Completed — NSIS Turkish/English User-Level Installer `10.67 MiB`, Self-Contained Portable ZIP `24.96 MiB` with `portable.toml` Isolation & Existing Model Reuse, `ruhmanga-vision-worker.exe` Bundled, Reproducible `scripts/` Release Pipeline, SHA-256 Manifests, Third-Party Licenses, Turkish User Guides, and Verified Install/Launch/Relocate/Uninstall)
 
 ### Implemented Now
 - Rust **2024 edition** Cargo workspace (`MSRV 1.92`, stable toolchain) with strict safety lints (`unsafe_code = "forbid"`, clippy deny on `unwrap_used`/`expect_used`/`panic`/`todo`/`unimplemented`).
@@ -245,6 +245,8 @@ cargo run -p ruhmanga-cli -- typesetting update-layer --input page.png --typeset
 - [docs/QUALITY_REVIEW.md](docs/QUALITY_REVIEW.md) — Human review workflow, non-bypassable Critical violations & Editor jump integration
 - [docs/PUBLICATION_QUALITY_GATES.md](docs/PUBLICATION_QUALITY_GATES.md) — `PublicationQualityGateAdapter` integration with Task 016 publication readiness
 - [docs/QUALITY_BENCHMARKS.md](docs/QUALITY_BENCHMARKS.md) — Controlled defect TP/FP/TN/FN/F1, Correction A/B/C/D, Release throughput & real chapter QA
+- [docs/PRODUCTION_READINESS.md](docs/PRODUCTION_READINESS.md) — Task 018 production hardening, optimization ledger & stability summary
+- [docs/RELEASE_REQUIREMENTS.md](docs/RELEASE_REQUIREMENTS.md) — Task 019 Windows x64 binaries, native DLLs, assets & licensing handoff
 - [docs/ROADMAP.md](docs/ROADMAP.md) — Development phases and acceptance criteria
 - [docs/MODELS.md](docs/MODELS.md) — Future model manifest schema & researched candidate AI models
 - [docs/LICENSES.md](docs/LICENSES.md) — Code and model weight licensing policy

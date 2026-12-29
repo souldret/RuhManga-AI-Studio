@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   Activity,
@@ -18,28 +18,51 @@ import {
 } from "lucide-react";
 import { ShutdownModal } from "./components/ShutdownModal";
 import { StatusBar } from "./components/StatusBar";
-import { BatchPage } from "./features/batch/BatchPage";
 import { batchApi } from "./features/batch/services/batchApi";
 import { useBatchStore } from "./features/batch/stores/useBatchStore";
-import { EditorPage } from "./features/editor/EditorPage";
 import { editorApi } from "./features/editor/services/editorApi";
 import { useEditorStore } from "./features/editor/stores/useEditorStore";
-import { SeriesPage } from "./features/memory/SeriesPage";
 import { useMemoryStore } from "./features/memory/stores/useMemoryStore";
-import { PublicationPage } from "./features/publication/PublicationPage";
 import { publicationApi } from "./features/publication/services/publicationApi";
 import { usePublicationStore } from "./features/publication/stores/usePublicationStore";
-import { QualityPage } from "./features/quality/QualityPage";
 import { qualityApi } from "./features/quality/services/qualityApi";
 import { useQualityStore } from "./features/quality/stores/useQualityStore";
-import { DiagnosticsPage } from "./pages/DiagnosticsPage";
-import { FontsPage } from "./pages/FontsPage";
-import { HistoryPage } from "./pages/HistoryPage";
-import { ModelsPage } from "./pages/ModelsPage";
 import { OverviewPage } from "./pages/OverviewPage";
-import { PerformancePage } from "./pages/PerformancePage";
-import { SettingsPage } from "./pages/SettingsPage";
 import { StudioPage } from "./pages/StudioPage";
+
+const BatchPage = lazy(() =>
+  import("./features/batch/BatchPage").then((m) => ({ default: m.BatchPage }))
+);
+const EditorPage = lazy(() =>
+  import("./features/editor/EditorPage").then((m) => ({ default: m.EditorPage }))
+);
+const SeriesPage = lazy(() =>
+  import("./features/memory/SeriesPage").then((m) => ({ default: m.SeriesPage }))
+);
+const PublicationPage = lazy(() =>
+  import("./features/publication/PublicationPage").then((m) => ({ default: m.PublicationPage }))
+);
+const QualityPage = lazy(() =>
+  import("./features/quality/QualityPage").then((m) => ({ default: m.QualityPage }))
+);
+const DiagnosticsPage = lazy(() =>
+  import("./pages/DiagnosticsPage").then((m) => ({ default: m.DiagnosticsPage }))
+);
+const FontsPage = lazy(() =>
+  import("./pages/FontsPage").then((m) => ({ default: m.FontsPage }))
+);
+const HistoryPage = lazy(() =>
+  import("./pages/HistoryPage").then((m) => ({ default: m.HistoryPage }))
+);
+const ModelsPage = lazy(() =>
+  import("./pages/ModelsPage").then((m) => ({ default: m.ModelsPage }))
+);
+const PerformancePage = lazy(() =>
+  import("./pages/PerformancePage").then((m) => ({ default: m.PerformancePage }))
+);
+const SettingsPage = lazy(() =>
+  import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
+);
 import { isTauriRuntime, tauriApi } from "./services/tauriApi";
 import { useDesktopStore } from "./stores/useDesktopStore";
 import type { ScreenId } from "./types/backend";
@@ -238,19 +261,27 @@ export function App() {
       </nav>
 
       <main className="main-content">
-        {screen === "overview" && <OverviewPage />}
-        {screen === "studio" && <StudioPage isDragActive={isDragActive} />}
-        {screen === "editor" && <EditorPage />}
-        {screen === "batch" && <BatchPage />}
-        {screen === "publication" && <PublicationPage />}
-        {screen === "quality" && <QualityPage />}
-        {screen === "series" && <SeriesPage />}
-        {screen === "history" && <HistoryPage />}
-        {screen === "models" && <ModelsPage />}
-        {screen === "fonts" && <FontsPage />}
-        {screen === "performance" && <PerformancePage />}
-        {screen === "settings" && <SettingsPage />}
-        {screen === "diagnostics" && <DiagnosticsPage />}
+        <Suspense
+          fallback={
+            <div style={{ padding: 24, fontSize: 13, color: "var(--text-secondary)" }}>
+              Ekran yükleniyor...
+            </div>
+          }
+        >
+          {screen === "overview" && <OverviewPage />}
+          {screen === "studio" && <StudioPage isDragActive={isDragActive} />}
+          {screen === "editor" && <EditorPage />}
+          {screen === "batch" && <BatchPage />}
+          {screen === "publication" && <PublicationPage />}
+          {screen === "quality" && <QualityPage />}
+          {screen === "series" && <SeriesPage />}
+          {screen === "history" && <HistoryPage />}
+          {screen === "models" && <ModelsPage />}
+          {screen === "fonts" && <FontsPage />}
+          {screen === "performance" && <PerformancePage />}
+          {screen === "settings" && <SettingsPage />}
+          {screen === "diagnostics" && <DiagnosticsPage />}
+        </Suspense>
       </main>
 
       <StatusBar />
