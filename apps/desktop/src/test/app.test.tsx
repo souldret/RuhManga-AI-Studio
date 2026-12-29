@@ -289,29 +289,44 @@ describe("RuhManga AI Studio Desktop Frontend", () => {
     render(<App />);
     await waitFor(() => expect(screen.getByText("Çeviri Stüdyosu")).toBeInTheDocument());
 
+    // Collapsible sidebar toggle works cleanly
+    fireEvent.click(screen.getByRole("button", { name: "Kenar Çubuğunu Daralt" }));
+    expect(screen.getByRole("button", { name: "Kenar Çubuğunu Genişlet" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Kenar Çubuğunu Genişlet" }));
+
     fireEvent.click(screen.getByRole("button", { name: "Çeviri Stüdyosu" }));
     expect(screen.getByText("Manga veya Webtoon Görseli Yükleyin")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /İşlem Geçmişi/ }));
+    fireEvent.click(screen.getByRole("tab", { name: /İşlem Geçmişi/ }));
     expect(await screen.findByText("sayfa_01.png")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Model Merkezi" }));
+    // Settings hub hosts Genel, Model Merkezi, Donanım, Font Kütüphanesi, Sorun Giderme ve Hakkında
+    fireEvent.click(screen.getByRole("button", { name: "Ayarlar" }));
+    expect(await screen.findByRole("button", { name: "Ayarları Kaydet" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Model Merkezi" }));
     expect(await screen.findByText("RT-DETR v2 Detector")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Font Kütüphanesi" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Font Kütüphanesi" }));
     await waitFor(() =>
       expect(screen.getAllByText("Balsamiq Sans").length).toBeGreaterThanOrEqual(1)
     );
     expect(screen.getByText("Tam Türkçe")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Performans" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Donanım" }));
     expect(await screen.findByText(/WDDM driver reports N\/A/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Ayarlar" }));
-    expect(await screen.findByRole("button", { name: "Ayarları Kaydet" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Sorun Giderme" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Sorun Giderme ve Hakkında" }));
     await waitFor(() => expect(screen.getByText("Doğrulandı (Yalıtılmış)")).toBeInTheDocument());
+
+    // Toast deduplication prevents identical error spam
+    act(() => {
+      useDesktopStore.getState().pushToast("err", "Aynı Hata", "Detay");
+      useDesktopStore.getState().pushToast("err", "Aynı Hata", "Detay");
+    });
+    expect(useDesktopStore.getState().toasts.filter((t) => t.title === "Aynı Hata")).toHaveLength(
+      1
+    );
   });
 
   it("ignores stale pipeline events from non-active jobs and renders shutdown modal when prompted", async () => {

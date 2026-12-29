@@ -3363,7 +3363,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-batch"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "ruhmanga-cleaner",
  "ruhmanga-core",
@@ -3393,7 +3393,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-cleaner"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "ruhmanga-core",
  "ruhmanga-detection",
@@ -3411,7 +3411,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-cli"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "clap",
  "ruhmanga-batch",
@@ -3441,7 +3441,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-core"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "serde",
  "sysinfo",
@@ -3450,7 +3450,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-desktop"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "directories",
  "ruhmanga-batch",
@@ -3482,7 +3482,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-detection"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "ruhmanga-core",
  "ruhmanga-image",
@@ -3497,7 +3497,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-editor"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "ruhmanga-cleaner",
  "ruhmanga-core",
@@ -3521,7 +3521,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-image"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "image",
  "imageproc",
@@ -3534,7 +3534,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-inference"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "ort",
  "ruhmanga-core",
@@ -3546,7 +3546,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-memory"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "ruhmanga-models",
  "ruhmanga-storage",
@@ -3562,7 +3562,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-models"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "directories",
  "ruhmanga-core",
@@ -3576,7 +3576,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-ocr"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "ruhmanga-core",
  "ruhmanga-detection",
@@ -3594,7 +3594,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-pipeline"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "directories",
  "ruhmanga-cleaner",
@@ -3619,7 +3619,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-publication"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "image",
  "ruhmanga-batch",
@@ -3638,7 +3638,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-quality"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "ruhmanga-batch",
  "ruhmanga-cleaner",
@@ -3669,7 +3669,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-resources"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "ruhmanga-core",
  "serde",
@@ -3682,7 +3682,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-segmentation"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "ruhmanga-core",
  "ruhmanga-detection",
@@ -3698,7 +3698,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-storage"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "directories",
  "rusqlite",
@@ -3711,7 +3711,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-translation"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "directories",
  "ruhmanga-core",
@@ -3728,7 +3728,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-typesetting"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "cosmic-text",
  "directories",
@@ -3747,7 +3747,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-vision-worker"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "ruhmanga-cleaner",
  "ruhmanga-core",
@@ -3767,7 +3767,7 @@ dependencies = [
 
 [[package]]
 name = "ruhmanga-worker-protocol"
-version = "1.0.0-rc.2"
+version = "1.0.0-rc.3"
 dependencies = [
  "serde",
  "serde_json",

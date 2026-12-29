@@ -203,6 +203,10 @@ export const useDesktopStore = create<DesktopStoreState>((set, get) => ({
   clearError: () => set({ lastError: null }),
 
   pushToast: (kind, title, detail) => {
+    const existing = get().toasts.find(
+      (t) => t.kind === kind && t.title === title && t.detail === detail
+    );
+    if (existing) return;
     const id = `t-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     set((s) => ({ toasts: [...s.toasts.slice(-4), { id, kind, title, detail }] }));
     setTimeout(() => {

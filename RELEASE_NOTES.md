@@ -1,8 +1,13 @@
-# RuhManga AI Studio — Release Notes (`v1.0.0-rc.2`)
+# RuhManga AI Studio — Release Notes (`v1.0.0-rc.3`)
 
-**Release Channel**: Release Candidate (`1.0.0-rc.2`)  
+**Release Channel**: Release Candidate (`1.0.0-rc.3`)  
 **Target Platform**: Windows x64 (`windows-x86_64`)  
 **Code Signing**: Unsigned (verify integrity via `SHA256SUMS.txt`; Windows SmartScreen warning may appear on first launch)
+
+## UI/UX Polish & Fixes `v1.0.0-rc.3` (Task 021)
+- Streamlined 5-item collapsible sidebar navigation with contextual workspace sub-tabs (all 13 screens accessible in 1–2 clicks with zero removed functionality).
+- Refined dark studio design tokens (`#121318` / `#191B22` / `#9466E8`), compact clickable status bar, natural Turkish progress wording, and beginner-friendly Studio controls.
+- Fixed Studio `keydown` listener re-attachment on every render and added identical toast deduplication.
 
 ## Hotfix `v1.0.0-rc.2` (Task 020)
 - Fixed flashing Windows CMD/console windows caused by background child processes (`nvidia-smi.exe`, `nvcc.exe`, `ruhmanga-vision-worker.exe`, `llama-server.exe`) via centralized `CREATE_NO_WINDOW` (`0x08000000`) spawning (`ruhmanga_core::silent_command`).

@@ -122,12 +122,16 @@ export function StudioPage({ isDragActive }: { isDragActive: boolean }) {
         void startTranslation();
       } else if (e.ctrlKey && e.key.toLowerCase() === "s" && selectedJob?.output_preview) {
         e.preventDefault();
-        void handleExport();
+        const jobId = selectedJob.manifest.job_id;
+        const base = fileBasename(selectedJob.manifest.source_input_path).replace(/\.[^.]+$/, "");
+        void tauriApi.saveImageDialog(`${base}_tr.png`).then((dest) => {
+          if (dest) void exportJobOutput(jobId, dest);
+        });
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  });
+  }, [importedImage, activeJobId, jobStarting, selectedJob, startTranslation, exportJobOutput]);
 
   const translationModels = models.filter((m) => m.kind.toLowerCase().includes("translation"));
   const uniqueFamilies = Array.from(new Set(fonts.map((f) => f.family)));
@@ -239,27 +243,27 @@ export function StudioPage({ isDragActive }: { isDragActive: boolean }) {
             </div>
           </div>
 
-          <div className="field">
-            <label htmlFor="studio-lang">Kaynak Dil</label>
-            <select
-              id="studio-lang"
-              className="select"
-              value={studioLanguage}
-              disabled={Boolean(activeJobId)}
-              onChange={(e) => setStudioOption("studioLanguage", e.target.value as OcrLanguage)}
-            >
-              <option value="auto">Otomatik Algıla</option>
-              <option value="japanese">Japonca (Manga)</option>
-              <option value="korean">Korece (Manhwa)</option>
-              <option value="chinese_simplified">Basitleştirilmiş Çince (Manhua)</option>
-              <option value="chinese_traditional">Geleneksel Çince</option>
-              <option value="english">İngilizce</option>
-            </select>
-          </div>
-
           <div className="grid-2" style={{ gap: 8 }}>
             <div className="field">
-              <label htmlFor="studio-preset">İşlem Profili</label>
+              <label htmlFor="studio-lang">Kaynak Dil</label>
+              <select
+                id="studio-lang"
+                className="select"
+                value={studioLanguage}
+                disabled={Boolean(activeJobId)}
+                onChange={(e) => setStudioOption("studioLanguage", e.target.value as OcrLanguage)}
+              >
+                <option value="auto">Otomatik Algıla</option>
+                <option value="japanese">Japonca (Manga)</option>
+                <option value="korean">Korece (Manhwa)</option>
+                <option value="chinese_simplified">Basitleştirilmiş Çince</option>
+                <option value="chinese_traditional">Geleneksel Çince</option>
+                <option value="english">İngilizce</option>
+              </select>
+            </div>
+
+            <div className="field">
+              <label htmlFor="studio-preset">Kalite Profili</label>
               <select
                 id="studio-preset"
                 className="select"
@@ -272,38 +276,20 @@ export function StudioPage({ isDragActive }: { isDragActive: boolean }) {
                 <option value="accurate">Yüksek Kalite</option>
               </select>
             </div>
-
-            <div className="field">
-              <label htmlFor="studio-device">Cihaz</label>
-              <select
-                id="studio-device"
-                className="select"
-                value={studioDevice}
-                disabled={Boolean(activeJobId)}
-                onChange={(e) => setStudioOption("studioDevice", e.target.value as ComputeDevice)}
-              >
-                <option value="auto">Otomatik</option>
-                <option value="cpu">CPU</option>
-                <option value="cuda">NVIDIA CUDA</option>
-              </select>
-            </div>
           </div>
 
-          <div className="field">
-            <label htmlFor="studio-font">Türkçe Yazı Tipi</label>
-            <select
-              id="studio-font"
-              className="select"
-              value={studioFontFamily}
-              disabled={Boolean(activeJobId)}
-              onChange={(e) => setStudioOption("studioFontFamily", e.target.value)}
-            >
-              {(uniqueFamilies.length ? uniqueFamilies : ["Balsamiq Sans"]).map((fam) => (
-                <option key={fam} value={fam}>
-                  {fam}
-                </option>
-              ))}
-            </select>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              fontSize: 11.5,
+              color: "var(--text-secondary)",
+              padding: "2px 2px",
+            }}
+          >
+            <span>Hedef Dil</span>
+            <span className="badge badge-ok">Türkçe</span>
           </div>
 
           <button
@@ -318,6 +304,42 @@ export function StudioPage({ isDragActive }: { isDragActive: boolean }) {
 
           {showAdvanced && (
             <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 4 }}>
+              <div className="grid-2" style={{ gap: 8 }}>
+                <div className="field">
+                  <label htmlFor="studio-device">İşlem Cihazı</label>
+                  <select
+                    id="studio-device"
+                    className="select"
+                    value={studioDevice}
+                    disabled={Boolean(activeJobId)}
+                    onChange={(e) =>
+                      setStudioOption("studioDevice", e.target.value as ComputeDevice)
+                    }
+                  >
+                    <option value="auto">Otomatik</option>
+                    <option value="cpu">CPU</option>
+                    <option value="cuda">NVIDIA CUDA</option>
+                  </select>
+                </div>
+
+                <div className="field">
+                  <label htmlFor="studio-font">Türkçe Yazı Tipi</label>
+                  <select
+                    id="studio-font"
+                    className="select"
+                    value={studioFontFamily}
+                    disabled={Boolean(activeJobId)}
+                    onChange={(e) => setStudioOption("studioFontFamily", e.target.value)}
+                  >
+                    {(uniqueFamilies.length ? uniqueFamilies : ["Balsamiq Sans"]).map((fam) => (
+                      <option key={fam} value={fam}>
+                        {fam}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
               <div className="field">
                 <label htmlFor="studio-profile">Çeviri Üslubu</label>
                 <select

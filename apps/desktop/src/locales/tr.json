@@ -7,22 +7,22 @@
     "overview": "Genel Bakış",
     "studio": "Çeviri Stüdyosu",
     "history": "İşlem Geçmişi",
-    "models": "Model Merkezi",
+    "models": "AI Modelleri",
     "fonts": "Font Kütüphanesi",
-    "performance": "Performans",
+    "performance": "Donanım",
     "settings": "Ayarlar",
     "diagnostics": "Sorun Giderme"
   },
   "stages": {
-    "validate_input": "Girdi Doğrulama",
-    "detect": "Metin ve Balon Algılama",
-    "segment": "Piksel Maskeleme",
-    "recognize": "Çok Dilli OCR",
-    "translate": "Türkçe Çeviri",
-    "clean": "Akıllı Temizleme",
-    "typeset": "Türkçe Dizgi",
-    "validate_output": "Çıktı Bütünlük Kontrolü",
-    "finalize": "Son Çıktı Kaydı"
+    "validate_input": "Görsel hazırlanıyor",
+    "detect": "Metin bölgeleri bulunuyor",
+    "segment": "Metinler maskeleniyor",
+    "recognize": "Metinler okunuyor",
+    "translate": "Türkçeye çevriliyor",
+    "clean": "Orijinal yazılar temizleniyor",
+    "typeset": "Türkçe metinler yerleştiriliyor",
+    "validate_output": "Sonuç kontrol ediliyor",
+    "finalize": "Sonuç kaydediliyor"
   },
   "jobStatus": {
     "created": "Oluşturuldu",
@@ -45,7 +45,7 @@
     "downloading": "İndiriliyor",
     "installed": "Kurulu",
     "verification_required": "Doğrulama Gerekli",
-    "verified": "Doğrulandı",
+    "verified": "Hazır",
     "corrupted": "Bozuk",
     "incompatible": "Uyumsuz",
     "unavailable": "Kullanılamıyor"

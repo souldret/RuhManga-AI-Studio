@@ -8,6 +8,8 @@ import {
   Image as ImageIcon,
   Layers,
   LayoutDashboard,
+  PanelLeftClose,
+  PanelLeftOpen,
   PenTool,
   Send,
   Settings,
@@ -29,6 +31,12 @@ import { qualityApi } from "./features/quality/services/qualityApi";
 import { useQualityStore } from "./features/quality/stores/useQualityStore";
 import { OverviewPage } from "./pages/OverviewPage";
 import { StudioPage } from "./pages/StudioPage";
+import { isTauriRuntime, tauriApi } from "./services/tauriApi";
+import { useDesktopStore } from "./stores/useDesktopStore";
+import type { ScreenId } from "./types/backend";
+import type { BatchViewTab } from "./types/batch";
+import type { EditorToolId, InspectorTabId } from "./types/editor";
+import type { SeriesTabId } from "./types/memory";
 
 const BatchPage = lazy(() =>
   import("./features/batch/BatchPage").then((m) => ({ default: m.BatchPage }))
@@ -63,27 +71,52 @@ const PerformancePage = lazy(() =>
 const SettingsPage = lazy(() =>
   import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage }))
 );
-import { isTauriRuntime, tauriApi } from "./services/tauriApi";
-import { useDesktopStore } from "./stores/useDesktopStore";
-import type { ScreenId } from "./types/backend";
-import type { BatchViewTab } from "./types/batch";
-import type { EditorToolId, InspectorTabId } from "./types/editor";
-import type { SeriesTabId } from "./types/memory";
 
-const NAV_ITEMS: Array<{ id: ScreenId; label: string; icon: typeof LayoutDashboard }> = [
-  { id: "overview", label: "Genel Bakış", icon: LayoutDashboard },
-  { id: "studio", label: "Çeviri Stüdyosu", icon: ImageIcon },
+type NavGroupId = "studio_group" | "series" | "batch" | "publication" | "settings_group";
+
+const STUDIO_GROUP_SCREENS: ScreenId[] = ["studio", "editor", "quality", "history", "overview"];
+const SETTINGS_GROUP_SCREENS: ScreenId[] = [
+  "settings",
+  "models",
+  "performance",
+  "fonts",
+  "diagnostics",
+];
+
+function groupForScreen(screen: ScreenId): NavGroupId {
+  if (STUDIO_GROUP_SCREENS.includes(screen)) return "studio_group";
+  if (SETTINGS_GROUP_SCREENS.includes(screen)) return "settings_group";
+  if (screen === "series") return "series";
+  if (screen === "batch") return "batch";
+  return "publication";
+}
+
+const PRIMARY_NAV: Array<{
+  group: NavGroupId;
+  target: ScreenId;
+  label: string;
+  icon: typeof ImageIcon;
+}> = [
+  { group: "studio_group", target: "studio", label: "Çeviri Stüdyosu", icon: ImageIcon },
+  { group: "series", target: "series", label: "Serilerim", icon: BookMarked },
+  { group: "batch", target: "batch", label: "Toplu İşlemler", icon: FolderKanban },
+  { group: "publication", target: "publication", label: "Yayın Merkezi", icon: Send },
+];
+
+const STUDIO_SUBTABS: Array<{ id: ScreenId; label: string; icon: typeof ImageIcon }> = [
+  { id: "studio", label: "Stüdyo", icon: ImageIcon },
   { id: "editor", label: "Görsel Editör", icon: PenTool },
-  { id: "batch", label: "Toplu İşlemler", icon: FolderKanban },
-  { id: "publication", label: "Yayın Merkezi", icon: Send },
   { id: "quality", label: "Kalite Kontrol", icon: ShieldCheck },
-  { id: "series", label: "Seri Kütüphanesi", icon: BookMarked },
   { id: "history", label: "İşlem Geçmişi", icon: History },
+  { id: "overview", label: "Genel Bakış", icon: LayoutDashboard },
+];
+
+const SETTINGS_SUBTABS: Array<{ id: ScreenId; label: string; icon: typeof Settings }> = [
+  { id: "settings", label: "Genel ve Depolama", icon: Settings },
   { id: "models", label: "Model Merkezi", icon: Layers },
+  { id: "performance", label: "Donanım", icon: Activity },
   { id: "fonts", label: "Font Kütüphanesi", icon: Type },
-  { id: "performance", label: "Performans", icon: Activity },
-  { id: "settings", label: "Ayarlar", icon: Settings },
-  { id: "diagnostics", label: "Sorun Giderme", icon: ShieldAlert },
+  { id: "diagnostics", label: "Sorun Giderme ve Hakkında", icon: ShieldAlert },
 ];
 
 export function App() {
@@ -97,6 +130,9 @@ export function App() {
   const importImagePaths = useDesktopStore((s) => s.importImagePaths);
 
   const [isDragActive, setIsDragActive] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  const activeGroup = groupForScreen(screen);
 
   useEffect(() => {
     void (async () => {
@@ -191,7 +227,13 @@ export function App() {
           } else if (event.payload.type === "drop") {
             setIsDragActive(false);
             if (event.payload.paths.length > 0) {
-              void useDesktopStore.getState().importImagePaths(event.payload.paths);
+              if (event.payload.paths.length === 1) {
+                useDesktopStore.getState().setScreen("studio");
+                void useDesktopStore.getState().importImagePaths(event.payload.paths);
+              } else {
+                useDesktopStore.getState().setScreen("batch");
+                useBatchStore.getState().openWizard(null);
+              }
             }
           }
         }),
@@ -217,7 +259,10 @@ export function App() {
       if (e.ctrlKey && e.key.toLowerCase() === "o") {
         e.preventDefault();
         const paths = await tauriApi.openImageDialog();
-        if (paths.length) await importImagePaths(paths);
+        if (paths.length) {
+          useDesktopStore.getState().setScreen("studio");
+          await importImagePaths(paths);
+        }
       } else if (e.key === "Escape") {
         useDesktopStore.getState().setShutdownPromptOpen(false);
       }
@@ -227,40 +272,111 @@ export function App() {
   }, [importImagePaths]);
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
       <nav className="sidebar" aria-label="Ana Menü">
         <div className="brand-header">
           <div className="brand-mark" aria-hidden="true">
             RM
           </div>
-          <div>
-            <div className="brand-title">RuhManga Studio</div>
-            <div className="brand-subtitle">v{appInfo?.version ?? "0.1.0"} · Yerel AI</div>
-          </div>
+          {!sidebarCollapsed && (
+            <div style={{ minWidth: 0 }}>
+              <div className="brand-title">RuhManga Studio</div>
+              <div className="brand-subtitle">v{appInfo?.version ?? "1.0.0-rc.3"} · Yerel AI</div>
+            </div>
+          )}
         </div>
 
         <div className="nav-list">
-          {NAV_ITEMS.map(({ id, label, icon: Icon }) => (
-            <button
-              key={id}
-              type="button"
-              className={`nav-item ${screen === id ? "active" : ""}`}
-              aria-current={screen === id ? "page" : undefined}
-              onClick={() => setScreen(id)}
-            >
-              <Icon size={16} />
-              <span>{label}</span>
-              {id === "history" && jobsCount > 0 && <span className="nav-badge">{jobsCount}</span>}
-            </button>
-          ))}
+          {PRIMARY_NAV.map(({ group, target, label, icon: Icon }) => {
+            const isActive = activeGroup === group;
+            return (
+              <button
+                key={group}
+                type="button"
+                title={sidebarCollapsed ? label : undefined}
+                aria-label={label}
+                className={`nav-item ${isActive ? "active" : ""}`}
+                aria-current={isActive ? "page" : undefined}
+                onClick={() => setScreen(target)}
+              >
+                <Icon size={17} />
+                {!sidebarCollapsed && <span>{label}</span>}
+                {!sidebarCollapsed && group === "studio_group" && jobsCount > 0 && (
+                  <span className="nav-badge">{jobsCount}</span>
+                )}
+              </button>
+            );
+          })}
         </div>
 
-        <div style={{ padding: "8px 8px 2px", fontSize: 11, color: "var(--text-muted)" }}>
-          %100 Yerel · Çevrimdışı
+        <div className="sidebar-footer">
+          <button
+            type="button"
+            title={sidebarCollapsed ? "Ayarlar" : undefined}
+            aria-label="Ayarlar"
+            className={`nav-item ${activeGroup === "settings_group" ? "active" : ""}`}
+            aria-current={activeGroup === "settings_group" ? "page" : undefined}
+            onClick={() => setScreen("settings")}
+          >
+            <Settings size={17} />
+            {!sidebarCollapsed && <span>Ayarlar</span>}
+          </button>
+
+          <button
+            type="button"
+            className="nav-item"
+            title={sidebarCollapsed ? "Kenar Çubuğunu Genişlet" : "Kenar Çubuğunu Daralt"}
+            aria-label={sidebarCollapsed ? "Kenar Çubuğunu Genişlet" : "Kenar Çubuğunu Daralt"}
+            onClick={() => setSidebarCollapsed((c) => !c)}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+            {!sidebarCollapsed && <span style={{ fontSize: 12 }}>Daralt</span>}
+          </button>
         </div>
       </nav>
 
       <main className="main-content">
+        {activeGroup === "studio_group" && (
+          <div className="workspace-subnav" role="tablist" aria-label="Çalışma Alanı Sekmeleri">
+            {STUDIO_SUBTABS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={screen === id}
+                className={`subnav-tab ${screen === id ? "active" : ""}`}
+                onClick={() => setScreen(id)}
+              >
+                <Icon size={14} />
+                <span>{label}</span>
+                {id === "history" && jobsCount > 0 && (
+                  <span className="nav-badge" style={{ marginLeft: 2 }}>
+                    {jobsCount}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {activeGroup === "settings_group" && (
+          <div className="workspace-subnav" role="tablist" aria-label="Ayar Kategorileri">
+            {SETTINGS_SUBTABS.map(({ id, label, icon: Icon }) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={screen === id}
+                className={`subnav-tab ${screen === id ? "active" : ""}`}
+                onClick={() => setScreen(id)}
+              >
+                <Icon size={14} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
         <Suspense
           fallback={
             <div style={{ padding: 24, fontSize: 13, color: "var(--text-secondary)" }}>

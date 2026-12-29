@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Polished & Fixed — Task 021 (`v1.0.0-rc.3`, 2026-12-29)
+- Simplified primary desktop navigation from 13 flat sidebar items to **5 focused destinations** (`Çeviri Stüdyosu`, `Serilerim`, `Toplu İşlemler`, `Yayın Merkezi`, and bottom `Ayarlar`) with collapsible icon-only sidebar + tooltips and contextual top sub-navigation tabs (`Stüdyo / Görsel Editör / Kalite Kontrol / İşlem Geçmişi / Genel Bakış` and `Genel ve Depolama / Model Merkezi / Donanım / Font Kütüphanesi / Sorun Giderme ve Hakkında`).
+- Upgraded centralized design tokens (`apps/desktop/src/styles/tokens.css`, `global.css`) to the desktop-native dark studio palette (`#121318`, `#191B22`, `#22252E`, `#9466E8`), refined 4px spacing scale, and offline Windows system fonts (`Segoe UI Variable Text`).
+- Redesigned `StudioPage` for beginner clarity (essential Source Language / Target: Türkçe / Quality Profile / optional Series at top level, technical Device & Font controls tucked under `Gelişmiş Seçenekler`) and fixed missing `useEffect` dependency array on the global `keydown` listener.
+- Streamlined `StatusBar` into a compact clickable bar (`Yerel AI Hazır | NVIDIA CUDA · VRAM | Modeller | Çevrimdışı`), polished natural Turkish stage progress strings (`locales/tr.json`), and added identical-toast deduplication in `useDesktopStore`.
+- Built and verified `v1.0.0-rc.3` NSIS installer and Portable ZIP with Hotfix 020 (`CREATE_NO_WINDOW`) zero-popup regression verification.
+
 ### Fixed — Hotfix Task 020 (`v1.0.0-rc.2`, 2026-12-29)
 - Eliminated flashing Windows CMD/console popups when running `ruhmanga-desktop.exe` (`windows_subsystem = "windows"`):
   - Added centralized `ruhmanga_core::silent_command` / `configure_silent_command` (`crates/core/src/process.rs`) applying Win32 `CREATE_NO_WINDOW` (`0x0800_0000`) to all background child processes while preserving `stdin`/`stdout`/`stderr` pipes, IPC framing, and Windows Job Objects.
