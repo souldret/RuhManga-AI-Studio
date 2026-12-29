@@ -17,10 +17,11 @@ export function StatusBar() {
         : "var(--ok)";
 
   const gpu0 = telemetry?.telemetry.gpus[0];
-  const deviceLabel =
-    runtime?.recommended_translation_device?.toLowerCase() === "cuda"
-      ? "NVIDIA CUDA"
-      : "CPU Modu";
+  const visionLabel =
+    runtime?.recommended_vision_device?.toLowerCase() === "cuda" ? "CUDA" : "CPU";
+  const llmLabel =
+    runtime?.recommended_translation_device?.toLowerCase() === "cuda" ? "CUDA" : "CPU";
+  const deviceLabel = `Görsel: ${visionLabel} · Çeviri: ${llmLabel}`;
 
   return (
     <footer className="status-bar" aria-label="Durum Çubuğu">

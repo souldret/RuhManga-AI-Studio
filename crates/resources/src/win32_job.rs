@@ -262,3 +262,27 @@ pub fn query_process_memory(pid: u32) -> Option<OsProcessMemory> {
 pub fn query_current_process_memory() -> Option<OsProcessMemory> {
     query_process_memory(std::process::id())
 }
+
+/// Registers an application-local runtime library directory (e.g., containing `onnxruntime.dll`
+/// and `cudnn64_9.dll`) into the current process's Windows DLL search path via `SetDllDirectoryW`.
+///
+/// Never modifies global `PATH` or `System32`. Returns `true` on success.
+pub fn register_process_dll_directory(dir: &std::path::Path) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::System::LibraryLoader::SetDllDirectoryW;
+
+        if !dir.is_dir() {
+            return false;
+        }
+        let wide: Vec<u16> = dir.as_os_str().encode_wide().chain(Some(0)).collect();
+        // SAFETY: `wide` is a valid NUL-terminated UTF-16 path string for the duration of the call.
+        unsafe { SetDllDirectoryW(wide.as_ptr()) != 0 }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = dir;
+        false
+    }
+}

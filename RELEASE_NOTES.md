@@ -1,8 +1,13 @@
-# RuhManga AI Studio — Release Notes (`v1.0.0-rc.3`)
+# RuhManga AI Studio — Release Notes (`v1.0.0-rc.4`)
 
-**Release Channel**: Release Candidate (`1.0.0-rc.3`)  
+**Release Channel**: Release Candidate (`1.0.0-rc.4`)  
 **Target Platform**: Windows x64 (`windows-x86_64`)  
 **Code Signing**: Unsigned (verify integrity via `SHA256SUMS.txt`; Windows SmartScreen warning may appear on first launch)
+
+## Hotfix `v1.0.0-rc.4` (Task 022 — Full RTX 3060 CUDA Vision Acceleration)
+- Provisioned official SHA-256-verified NVIDIA cuDNN `9.14.0.64` (CUDA 13) DLLs in application-local `runtime/` with process-local `SetDllDirectoryW` registration (zero `System32` or global `PATH` changes).
+- Fixed ONNX Runtime `Auto` hybrid CUDA+CPU partitioning so RT-DETR detection, Comic Text Mask segmentation, PP-OCRv5 & Manga OCR, and LaMa inpainting execute on `CUDAExecutionProvider` alongside `llama.cpp` CUDA translation.
+- Updated StatusBar to report Vision (`Görsel: CUDA/CPU`) and Translation (`Çeviri: CUDA/CPU`) devices separately and honestly.
 
 ## UI/UX Polish & Fixes `v1.0.0-rc.3` (Task 021)
 - Streamlined 5-item collapsible sidebar navigation with contextual workspace sub-tabs (all 13 screens accessible in 1–2 clicks with zero removed functionality).

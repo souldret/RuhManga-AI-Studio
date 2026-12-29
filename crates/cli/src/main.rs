@@ -636,6 +636,11 @@ fn main() -> ExitCode {
         Some(path) => RuntimeConfig::with_library_path(path),
         None => RuntimeConfig::discover(),
     };
+    if let Ok(lib_path) = ruhmanga_inference::resolve_runtime_library_path(&runtime_config)
+        && let Some(lib_dir) = lib_path.parent()
+    {
+        let _ = ruhmanga_resources::register_process_dll_directory(lib_dir);
+    }
 
     match cli.command {
         Commands::Doctor { json } => handle_doctor(&runtime_config, json),

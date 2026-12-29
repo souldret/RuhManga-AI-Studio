@@ -186,6 +186,15 @@ impl WorkerDispatcher {
                 self.registry = Some(reg);
                 self.storage = Some(st);
 
+                // Register the ONNX Runtime library directory (containing co-located cuDNN 9 DLLs)
+                // into this isolated worker's process-local DLL search path before loading ORT.
+                if let Ok(lib_path) =
+                    ruhmanga_inference::resolve_runtime_library_path(&self.runtime_cfg)
+                    && let Some(lib_dir) = lib_path.parent()
+                {
+                    let _ = ruhmanga_resources::register_process_dll_directory(lib_dir);
+                }
+
                 // Initialize ONNX Runtime once inside this isolated worker process.
                 if let Ok(rt) = initialize_runtime(&self.runtime_cfg) {
                     self.onnxruntime_version = rt.version().map(ToOwned::to_owned);

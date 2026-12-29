@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — Hotfix Task 022 (`v1.0.0-rc.4`, 2026-12-29)
+- Repaired full NVIDIA RTX 3060 GPU acceleration for all ONNX Runtime vision models (`RT-DETR`, `Comic Text Mask`, `PP-OCRv5` EN/KO/ZH, `Manga OCR`, `LaMa`):
+  - Provisioned official NVIDIA **cuDNN `9.14.0.64`** (CUDA 13, Windows x64, SHA-256 verified) runtime DLLs (`8` DLLs, `398.04 MiB`) locally inside `runtime\onnxruntime-win-x64-gpu_cuda13-1.31.0\lib\` with zero `System32` or global `PATH` modification.
+  - Added audited process-local Win32 `register_process_dll_directory` (`SetDllDirectoryW` in `crates/resources/src/win32_job.rs`) invoked before ONNX Runtime initialization in `ruhmanga-vision-worker` and `ruhmanga-cli`, resolving `LoadLibrary failed for cudnn64_9.dll with error 3`.
+  - Enabled standard ONNX Runtime hybrid CUDA+CPU graph partitioning in `ComputeDevice::Auto` (`crates/inference/src/session.rs`) so Conv/MatMul/Attention operators execute on `CUDAExecutionProvider` while tiny scalar `Shape`/`ConstantOfShape` nodes partition cleanly to CPU EP, preserving strict `with_disable_cpu_fallback()` for explicit `ComputeDevice::Cuda`.
+  - Updated `StatusBar` (`apps/desktop/src/components/StatusBar.tsx`) to display Vision (`Görsel: CUDA/CPU`) and Translation (`Çeviri: CUDA/CPU`) hardware status separately and honestly.
+- Built and verified `v1.0.0-rc.4` NSIS installer and Portable ZIP with full workspace tests (`cargo test --workspace --locked` + `28/28` Vitest) and Hotfix 020 zero-popup regression.
+
 ### Polished & Fixed — Task 021 (`v1.0.0-rc.3`, 2026-12-29)
 - Simplified primary desktop navigation from 13 flat sidebar items to **5 focused destinations** (`Çeviri Stüdyosu`, `Serilerim`, `Toplu İşlemler`, `Yayın Merkezi`, and bottom `Ayarlar`) with collapsible icon-only sidebar + tooltips and contextual top sub-navigation tabs (`Stüdyo / Görsel Editör / Kalite Kontrol / İşlem Geçmişi / Genel Bakış` and `Genel ve Depolama / Model Merkezi / Donanım / Font Kütüphanesi / Sorun Giderme ve Hakkında`).
 - Upgraded centralized design tokens (`apps/desktop/src/styles/tokens.css`, `global.css`) to the desktop-native dark studio palette (`#121318`, `#191B22`, `#22252E`, `#9466E8`), refined 4px spacing scale, and offline Windows system fonts (`Segoe UI Variable Text`).

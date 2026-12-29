@@ -40,5 +40,5 @@ pub use telemetry::{
 };
 pub use win32_job::{
     JobObjectConfig, JobObjectError, OsProcessMemory, ProcessJobObject,
-    query_current_process_memory, query_process_memory,
+    query_current_process_memory, query_process_memory, register_process_dll_directory,
 };

@@ -814,7 +814,7 @@ fn create_session_with_policy(
             Ok((session, EffectiveProvider::Cpu, None))
         }
         ComputeDevice::Cuda => {
-            let session = build_strict_cuda_session(runtime, source, config)?;
+            let session = build_cuda_session(runtime, source, config, true)?;
             Ok((
                 session,
                 EffectiveProvider::Cuda {
@@ -839,7 +839,9 @@ fn create_session_with_policy(
                 let session = build_cpu_session(runtime, source, config)?;
                 return Ok((session, EffectiveProvider::Cpu, Some(reason)));
             }
-            match build_strict_cuda_session(runtime, source_ref(&source), config) {
+            // In Auto mode, allow ONNX Runtime hybrid CUDA+CPU partitioning so heavy Conv/MatMul
+            // operators execute on GPU while tiny scalar Shape/ConstantOfShape ops run on CPU EP.
+            match build_cuda_session(runtime, source_ref(&source), config, false) {
                 Ok(session) => Ok((
                     session,
                     EffectiveProvider::Cuda {
@@ -851,7 +853,7 @@ fn create_session_with_policy(
                     let reason = cuda_err.to_string();
                     warn!(
                         fallback_reason = %reason,
-                        "Auto mode: CUDA unavailable or failed strict verification; falling back to CPUExecutionProvider"
+                        "Auto mode: CUDA unavailable or failed initialization; falling back to CPUExecutionProvider"
                     );
                     let session = build_cpu_session(runtime, source, config)?;
                     Ok((session, EffectiveProvider::Cpu, Some(reason)))
@@ -898,10 +900,11 @@ fn build_cpu_session(
     commit_session(builder, source)
 }
 
-fn build_strict_cuda_session(
+fn build_cuda_session(
     runtime: &Arc<InitializedRuntime>,
     source: ModelSource<'_>,
     config: &SessionConfig,
+    strict_no_cpu_fallback: bool,
 ) -> InferenceResult<Session> {
     if !is_cuda_compiled() {
         return Err(InferenceError::ProviderUnavailable {
@@ -942,13 +945,15 @@ fn build_strict_cuda_session(
         }
 
         let mut builder = configure_common_builder(runtime, config)?;
-        // Enforce strict CUDA execution: fail session commit if any operator falls back to CPU.
-        builder = builder.with_disable_cpu_fallback().map_err(|err| {
-            InferenceError::ProviderInitializationFailed {
-                provider: "CUDAExecutionProvider",
-                reason: format!("failed to disable CPU fallback: {err}"),
-            }
-        })?;
+        if strict_no_cpu_fallback {
+            // Enforce strict CUDA execution: fail session commit if any operator falls back to CPU.
+            builder = builder.with_disable_cpu_fallback().map_err(|err| {
+                InferenceError::ProviderInitializationFailed {
+                    provider: "CUDAExecutionProvider",
+                    reason: format!("failed to disable CPU fallback: {err}"),
+                }
+            })?;
+        }
 
         let tuning = runtime.default_tuning();
         let mut cuda_builder = ort::ep::CUDA::default()
@@ -969,8 +974,19 @@ fn build_strict_cuda_session(
             cuda_builder = cuda_builder.with_memory_limit(limit);
         }
         let cuda_ep = cuda_builder.build().error_on_failure();
+        let providers = if strict_no_cpu_fallback {
+            vec![cuda_ep]
+        } else {
+            let use_arena = config
+                .enable_cpu_mem_arena
+                .unwrap_or(runtime.default_tuning().enable_cpu_mem_arena);
+            let cpu_ep = ort::ep::CPU::default()
+                .with_arena_allocator(use_arena)
+                .build();
+            vec![cuda_ep, cpu_ep]
+        };
 
-        builder = builder.with_execution_providers([cuda_ep]).map_err(|err| {
+        builder = builder.with_execution_providers(providers).map_err(|err| {
             let extra = if missing.is_empty() {
                 String::new()
             } else {
