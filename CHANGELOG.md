@@ -6,6 +6,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — Translation Quality Hotfix Task 025 (`v1.0.0-rc.7`, 2026-12-30)
+- **Context-Aware Natural Turkish Manga Translation (`crates/translation/src/{normalization,prompt,engine}.rs`, `prompts/translation/hy-mt3/context.txt`)**:
+  - Added `prepare_source_for_translation` to normalize visual speech-bubble line breaks into natural sentences (preserving structured system-window key/value lines and CJK joining) and convert English comic ALL-CAPS lettering (`I\nSEE.`, `THEN\nI'LL...`, `GO\nBUY A\nWHOLE\nBUNCH!`) into natural sentence case (`I see.`, `Then I'll...`, `Go buy a whole bunch!`) while preserving `"I"` contractions and RPG/manga acronyms (`HP`, `MP`, `LV`, `OK`).
+  - Added **split-sentence continuation anchoring** for specialized NMT models (`Hy-MT3`): when an adjacent preceding bubble ends with ellipsis (`...` / `…`), `TranslationEngine` translates the ellipsis-joined sentence (`"Then I'll... go buy a whole bunch!"` → `"O zaman... gidip bir sürü alacağım!"`) and extracts the capitalized Turkish continuation tail (`"Gidip bir sürü alacağım!"`), preserving speaker grammatical person and intent without turning continuations into 2nd-person imperatives or hallucinating unsupported concepts.
+  - Added `is_punctuation_only_silence` preservation policy so silence bubbles (`......`, `...`, `:\n:`) are marked `Skipped` (`NoTranslationRequired`), preserving original silence pixels untouched and keeping silence noise out of the dialogue context window.
+  - Bumped `TRANSLATION_CONTEXT_POLICY_VERSION` (`"v3-ellipsis-split-continuation"`) and `prompt_version` (`v2-*`) so stale `rc.6` cached translations automatically invalidate while preserving manual edits and translation memory.
+
+### Fixed — OCR Quality Hotfix Task 024 (`v1.0.0-rc.6`, 2026-12-30)
+- **Repaired English Multi-Line Speech Bubble OCR (`crates/ocr/src/{lines,engine}.rs`)**:
+  - Diagnosed exact root cause of missing/garbled English multi-line bubbles (e.g. `GO / BUY A / WHOLE / BUNCH!` misread as `"BA"`): `build_foreground_map` previously replaced original luminance ink extraction with the Task 005 dilated cleaner mask (`Comic Text Mask`), causing vertically dilated mask blobs to fuse adjacent horizontal lines into a single merged band fed into single-line `paddle-ocr-v5-english` (`height=48`).
+  - Replaced blind mask replacement with **ink-contrast ∩ segmentation-mask intersection** (`build_ink_foreground_map`), preserving crisp inter-line whitespace gaps while retaining artwork/border suppression, plus a multi-line luminance fallback guard when a tall crop (`h >= 56`) collapses to `<= 1` band.
+  - Prevented tall narrow English speech bubbles (`h > w * 2.2`) from being misclassified as `Vertical` and rotated 90° CCW in `TextOrientation::Auto`.
+  - Added targeted per-line contrast-enhanced retry (reusing the loaded ONNX session without losing sibling lines) and incomplete-line review flagging when any extracted line remains empty.
+  - Embedded `OCR_LINE_EXTRACTION_VERSION` (`"v2-ink-intersect-multiline"`) into the pipeline's `Recognize` stage cache key (`crates/pipeline/src/engine.rs`) so stale `v1.0.0-rc.5` failed OCR cache entries automatically invalidate while preserving manual OCR edits.
+- Verified end-to-end on real user test images (`romance-translated-640.webp` English→Turkish: 4/4 bubbles `I SEE.`, `THEN I'LL...`, `GO BUY A WHOLE BUNCH!` at `0.952–0.996` confidence, `100.0%` coverage, `outside_allowed_changed=0`; `romance-original-640.webp` Japanese→Turkish: 4/4 bubbles preserved with zero regression).
+
 ### Polished & Fixed — Task 023 (`v1.0.0-rc.5`, 2026-12-30)
 - **Publication Center Complete Redesign (`PublicationPage.tsx` + `publication.css`)**:
   - Diagnosed root cause of unstyled Yayın Merkezi: 140 dead Tailwind CSS utility classes with no Tailwind compiler in the project.

@@ -1,8 +1,20 @@
-# RuhManga AI Studio — Release Notes (`v1.0.0-rc.5`)
+# RuhManga AI Studio — Release Notes (`v1.0.0-rc.7`)
 
-**Release Channel**: Release Candidate (`1.0.0-rc.5`)  
+**Release Channel**: Release Candidate (`1.0.0-rc.7`)  
 **Target Platform**: Windows x64 (`windows-x86_64`)  
 **Code Signing**: Unsigned (verify integrity via `SHA256SUMS.txt`; Windows SmartScreen warning may appear on first launch)
+
+## Translation Quality Hotfix `v1.0.0-rc.7` (Task 025 — Context-Aware Natural Turkish Dialogue)
+- Normalized visual OCR line breaks and English comic ALL-CAPS lettering into natural sentence case before `Hy-MT3` inference (eliminating literal word-by-word translations like `"GÖRÜYORUM."` / `"SONRA YAPACAĞIM..."` and ALL-CAPS hallucinations like `"DOSTLUK DEMETİ"`).
+- Added ellipsis-anchored split-sentence continuation across adjacent speech bubbles (`"Then I'll..."` + `"Go buy a whole bunch!"` → `"O zaman ben..."` + `"Gidip bir sürü alacağım!"`) so speaker person and tense remain faithful across bubbles.
+- Preserved punctuation-only silence bubbles (`......`, `:\n:`) untouched without invoking the LLM or erasing original dots.
+- Invalidated stale `rc.6` translation cache entries via `v2-*` prompt/context policy versioning while preserving manual edits and series memory.
+
+## OCR Quality Hotfix `v1.0.0-rc.6` (Task 024 — English Multi-Line OCR Repair)
+- Fixed English multi-line speech bubble OCR collapse caused by dilated Task 005 cleaner masks merging adjacent horizontal lines into one band (`crates/ocr/src/lines.rs` ink-mask intersection + multi-line luminance guard).
+- Fixed tall narrow English speech bubbles being auto-classified as vertical and rotated 90° CCW; added targeted per-line contrast retry and incomplete-line review flagging (`crates/ocr/src/engine.rs`).
+- Added automatic OCR stage cache key versioning (`OCR_LINE_EXTRACTION_VERSION`) so stale `rc.5` cached OCR failures invalidate cleanly on upgrade without losing manual edits.
+- Preserved Japanese Manga OCR, Korean/Chinese PP-OCRv5, RTX 3060 CUDA acceleration, and Task 020–023 improvements.
 
 ## Polish, Quality & Maintenance `v1.0.0-rc.5` (Task 023)
 - **Publication Center Redesign**: Eliminated 140 dead Tailwind classes and shipped a dedicated dark-studio 3-column workspace (`publication.css`) with collapsible side panels, 9-position visual watermark grid, PNG/Text switcher, real `clip-path` slider compare mode, stale-preview race rejection, profile-to-controls auto-sync, and Explorer `"Klasörü Aç"` integration (`reveal_publication_output`).

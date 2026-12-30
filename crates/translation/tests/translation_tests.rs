@@ -245,6 +245,7 @@ fn prompt_templates_respect_model_families_context_trimming_and_untrusted_escapi
             "Line 3".to_owned(),
         ],
         following_dialogues: vec!["Next line".to_owned()],
+        continuation_from_previous: None,
         chapter_summary: Some("A long chapter summary ".repeat(40)),
         series_notes: Some("Series notes".to_owned()),
         character_notes: Vec::new(),

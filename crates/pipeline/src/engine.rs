@@ -2205,7 +2205,11 @@ impl PipelineEngine {
                         .collect::<Vec<_>>()
                         .join(",");
                     (
-                        serde_json::to_string(&config.ocr).unwrap_or_default(),
+                        format!(
+                            "{}|line_ext={}",
+                            serde_json::to_string(&config.ocr).unwrap_or_default(),
+                            ruhmanga_ocr::OCR_LINE_EXTRACTION_VERSION
+                        ),
                         Some(ids.join(",")),
                         Some(rev_str),
                         None,

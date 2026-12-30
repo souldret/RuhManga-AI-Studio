@@ -68,6 +68,10 @@ pub struct BuiltPrompt {
 pub struct TranslationContextSlice {
     pub previous_dialogues: Vec<String>,
     pub following_dialogues: Vec<String>,
+    /// When the immediately preceding bubble ends with an incomplete cue (`...`, `…`, `—`),
+    /// carries `(previous_bubble_text, combined_sentence_hint)` so the translator preserves
+    /// the speaker's grammatical person and tense across split speech bubbles.
+    pub continuation_from_previous: Option<(String, String)>,
     pub chapter_summary: Option<String>,
     pub series_notes: Option<String>,
     pub character_notes: Vec<CharacterNote>,
@@ -120,8 +124,9 @@ pub fn compute_prompt_version(
     }
     h.update(profile.as_str().as_bytes());
     h.update(profile_instructions_text(profile, custom_instructions).as_bytes());
+    h.update(crate::normalization::TRANSLATION_CONTEXT_POLICY_VERSION.as_bytes());
     let hex = ruhmanga_models::bytes_to_lower_hex(&h.finalize());
-    format!("v1-{}", &hex[..12])
+    format!("v2-{}", &hex[..12])
 }
 
 /// Conservative offline token count heuristic (used when live `/tokenize` is unavailable).
@@ -450,6 +455,11 @@ fn build_hy_mt3_background(
             })
             .collect();
         parts.push(format!("Characters: {}", chars.join("; ")));
+    }
+    if let Some((ref prev_line, ref combined)) = ctx.continuation_from_previous {
+        parts.push(format!(
+            "Split-sentence continuation: this bubble continues \"{prev_line}\" as one sentence (\"{combined}\"). Keep the same speaker person and future/intent verb form in Turkish; translate ONLY this second part, never as an imperative command to someone else."
+        ));
     }
     if !ctx.previous_dialogues.is_empty() {
         parts.push(format!(

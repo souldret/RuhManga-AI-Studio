@@ -763,6 +763,24 @@ impl OcrEngine {
             timing.retry_ms += t_retry.elapsed().as_secs_f64() * 1000.0;
         }
 
+        // Incomplete line recognition check: if >= 2 lines were extracted and any line remained
+        // empty after per-line retry, flag for review so partial recognition is never silently passed.
+        if best_pass.has_line_boxes && best_pass.lines.len() >= 2 {
+            let empty_lines = best_pass
+                .lines
+                .iter()
+                .filter(|l| l.normalized_text.trim().is_empty())
+                .count();
+            if empty_lines > 0 {
+                best_quality
+                    .review_reasons
+                    .push(OcrReviewReason::LowConfidence);
+                best_quality.review_reasons.sort();
+                best_quality.review_reasons.dedup();
+                best_quality.requires_review = true;
+            }
+        }
+
         best_quality.retry_attempts = retry_attempts;
 
         stats.recognized_regions += 1;
@@ -907,9 +925,20 @@ impl OcrEngine {
             }
             LoadedBackend::Paddle(paddle) => {
                 // Split multi-line bubbles into individual horizontal lines (or vertical columns).
+                // English manga dialogue inside tall narrow bubbles is stacked horizontally —
+                // never auto-classify English as vertical and rotate it 90 degrees CCW!
+                let requested_orient = if effective_lang == OcrLanguage::English
+                    && matches!(
+                        cfg.orientation,
+                        TextOrientation::Auto | TextOrientation::Unknown
+                    ) {
+                    TextOrientation::Horizontal
+                } else {
+                    cfg.orientation
+                };
                 let t_line = Instant::now();
                 let (extracted_lines, orient) =
-                    extract_text_lines(crop_buf, seg_mask, cfg.orientation)?;
+                    extract_text_lines(crop_buf, seg_mask, requested_orient)?;
                 timing.line_extraction_ms += t_line.elapsed().as_secs_f64() * 1000.0;
 
                 let mut line_records = Vec::with_capacity(extracted_lines.len());
@@ -940,10 +969,40 @@ impl OcrEngine {
                         (sub_crop, 0)
                     };
 
-                    let out = paddle.recognize_line(&line_input, cfg.apply_nfkc, limits)?;
+                    let mut out = paddle.recognize_line(&line_input, cfg.apply_nfkc, limits)?;
                     timing.preprocessing_ms += out.preprocess_duration.as_secs_f64() * 1000.0;
                     timing.ctc_recognition_ms += out.inference_duration.as_secs_f64() * 1000.0;
                     timing.decoding_ms += out.ctc_decode_duration.as_secs_f64() * 1000.0;
+
+                    // Targeted per-line contrast retry if a single line came back empty or low-confidence
+                    // without discarding already-successful sibling lines in the same bubble.
+                    let line_needs_retry = out.decoded.normalized_text.trim().is_empty()
+                        || out
+                            .decoded
+                            .mean_non_blank_probability
+                            .is_some_and(|c| c < cfg.quality.min_ctc_confidence);
+                    if line_needs_retry
+                        && cfg.effective_retry_budget() > 0
+                        && let Ok(enhanced_line) = enhance_contrast_for_retry(&line_input)
+                        && let Ok(retry_out) =
+                            paddle.recognize_line(&enhanced_line, cfg.apply_nfkc, limits)
+                    {
+                        timing.preprocessing_ms +=
+                            retry_out.preprocess_duration.as_secs_f64() * 1000.0;
+                        timing.ctc_recognition_ms +=
+                            retry_out.inference_duration.as_secs_f64() * 1000.0;
+                        timing.decoding_ms += retry_out.ctc_decode_duration.as_secs_f64() * 1000.0;
+
+                        let orig_empty = out.decoded.normalized_text.trim().is_empty();
+                        let retry_empty = retry_out.decoded.normalized_text.trim().is_empty();
+                        let retry_better = (!retry_empty && orig_empty)
+                            || (!retry_empty
+                                && retry_out.decoded.mean_non_blank_probability.unwrap_or(0.0)
+                                    > out.decoded.mean_non_blank_probability.unwrap_or(0.0) + 0.03);
+                        if retry_better {
+                            out = retry_out;
+                        }
+                    }
 
                     if let Some(c) = out.decoded.mean_non_blank_probability {
                         conf_sum += f64::from(c);

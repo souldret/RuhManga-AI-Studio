@@ -20,7 +20,10 @@ use crate::config::{
 use crate::error::{TranslationError, TranslationResultError};
 use crate::glossary::Glossary;
 use crate::local::LocalLlamaCppBackend;
-use crate::normalization::normalize_turkish_output;
+use crate::normalization::{
+    extract_continuation_tail, is_punctuation_only_silence, normalize_turkish_output,
+    prepare_source_for_translation,
+};
 use crate::prompt::{
     PromptModelFamily, TranslationContextSlice, build_editing_prompt, build_single_region_prompt,
     build_structured_batch_prompt, compute_prompt_version,
@@ -242,11 +245,21 @@ impl TranslationEngine {
             },
         );
 
-        // Pre-collect recognized texts for bounded sliding-window context.
+        // Pre-collect normalized, non-silence recognized dialogues for bounded sliding-window context.
         let recognized_texts: Vec<(String, String)> = ordered
             .iter()
-            .filter(|r| r.status == "recognized" && !r.normalized_text.trim().is_empty())
-            .map(|r| (r.ocr_region_id.clone(), r.normalized_text.clone()))
+            .filter(|r| {
+                r.status == "recognized"
+                    && !r.normalized_text.trim().is_empty()
+                    && !is_punctuation_only_silence(&r.normalized_text)
+            })
+            .map(|r| {
+                let rlang = resolve_region_language(r, page_source_lang);
+                (
+                    r.ocr_region_id.clone(),
+                    prepare_source_for_translation(&r.normalized_text, rlang),
+                )
+            })
             .collect();
 
         let mut stats = TranslationStatistics {
@@ -329,7 +342,7 @@ impl TranslationEngine {
             let tr_id = format!("translation-{tr_counter:04}");
             let reg_lang = resolve_region_language(region, page_source_lang);
             let ocr_flagged = region.quality.as_ref().is_some_and(|q| q.requires_review);
-            let effective_source = if region.normalized_text.trim().is_empty() {
+            let raw_effective = if region.normalized_text.trim().is_empty() {
                 region.raw_text.clone()
             } else {
                 region.normalized_text.clone()
@@ -367,7 +380,7 @@ impl TranslationEngine {
                 ));
                 continue;
             }
-            if effective_source.trim().is_empty() {
+            if raw_effective.trim().is_empty() {
                 stats.skipped_regions += 1;
                 units.push(build_skipped_unit(
                     tr_id,
@@ -381,6 +394,21 @@ impl TranslationEngine {
                 ));
                 continue;
             }
+            if is_punctuation_only_silence(&raw_effective) {
+                stats.skipped_regions += 1;
+                units.push(build_skipped_unit(
+                    tr_id,
+                    region,
+                    reg_lang,
+                    self.config.target_language,
+                    &model_summary,
+                    &prompt_version,
+                    self.config.profile,
+                    "punctuation-only silence bubble preserved (no translation required)",
+                ));
+                continue;
+            }
+            let effective_source = prepare_source_for_translation(&raw_effective, reg_lang);
             if ocr_flagged && self.config.low_quality_ocr_policy == LowQualityOcrPolicy::Skip {
                 stats.skipped_regions += 1;
                 units.push(build_skipped_unit(
@@ -402,6 +430,7 @@ impl TranslationEngine {
             let t_ctx = Instant::now();
             let ctx_slice = build_region_context(
                 region,
+                &effective_source,
                 reg_lang,
                 &recognized_texts,
                 self.config.context_prev_regions,
@@ -864,6 +893,64 @@ impl TranslationEngine {
         mut generation: crate::config::GenerationSettings,
         timing: &mut TranslationTimingMs,
     ) -> TranslationResultError<(String, Option<String>, TokenUsage)> {
+        // For specialized NMT models (Hy-MT3) translating a split-sentence continuation across
+        // two English/Latin speech bubbles (e.g. "Then I'll..." -> "Go buy a whole bunch!"),
+        // translating the ellipsis-joined sentence preserves grammatical person and tense
+        // ("O zaman... gidip bir sürü alacağım!") without turning the 2nd bubble into an imperative.
+        if self.prompt_family == PromptModelFamily::HyMt3
+            && matches!(
+                source_lang,
+                TranslationLanguage::English | TranslationLanguage::Auto
+            )
+            && let Some((ref prev_line, _)) = ctx_slice.continuation_from_previous
+            && (prev_line.trim_end().ends_with("...") || prev_line.trim_end().ends_with('…'))
+        {
+            let cur_trim = source_text.trim();
+            let cont_cur =
+                if cur_trim.starts_with("I ") || cur_trim.starts_with("I'") || !cur_trim.is_ascii()
+                {
+                    cur_trim.to_owned()
+                } else {
+                    let mut chs = cur_trim.chars();
+                    match chs.next() {
+                        Some(first) => format!("{}{}", first.to_ascii_lowercase(), chs.as_str()),
+                        None => String::new(),
+                    }
+                };
+            if !cont_cur.is_empty() {
+                let joined_src = format!("{} {cont_cur}", prev_line.trim());
+                let mut joined_ctx = ctx_slice.clone();
+                joined_ctx.continuation_from_previous = None;
+                joined_ctx.previous_dialogues.pop();
+                let built = build_single_region_prompt(
+                    self.prompt_family,
+                    &joined_src,
+                    source_lang,
+                    self.config.target_language,
+                    self.config.profile,
+                    self.config.custom_profile_instructions.as_deref(),
+                    &joined_ctx,
+                    self.config.runtime.context_size as usize,
+                    generation.max_output_tokens,
+                );
+                let mut g = generation.clone();
+                g.max_output_tokens = built.recommended_max_output_tokens;
+                let req = BackendRequest {
+                    messages: build_messages(&built),
+                    generation: g,
+                    json_schema: None,
+                    disable_thinking: false,
+                };
+                if let Ok(resp) = self.backend.complete(&req) {
+                    timing.inference_ms += resp.elapsed_ms;
+                    let norm_joined = normalize_turkish_output(&resp.content);
+                    if let Some(tail) = extract_continuation_tail(&norm_joined) {
+                        return Ok((tail, resp.finish_reason, resp.token_usage));
+                    }
+                }
+            }
+        }
+
         let built = build_single_region_prompt(
             self.prompt_family,
             source_text,
@@ -929,8 +1016,10 @@ fn resolve_region_language(
         .unwrap_or(page_fallback)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_region_context(
     region: &OcrInputRegion,
+    effective_source: &str,
     source_lang: TranslationLanguage,
     recognized_texts: &[(String, String)],
     prev_n: usize,
@@ -956,6 +1045,45 @@ fn build_region_context(
         }
     }
 
+    // Detect split-sentence continuation when the immediately preceding bubble ends with
+    // ellipsis (`...` / `…`) or an unfinished dash (`--` / `—`), e.g. "Then I'll..." -> "Go buy a whole bunch!".
+    if let Some(prev) = slice.previous_dialogues.last() {
+        let ptrim = prev.trim();
+        let ends_incomplete = ptrim.ends_with("...")
+            || ptrim.ends_with('…')
+            || ptrim.ends_with("--")
+            || ptrim.ends_with('—');
+        if ends_incomplete && !effective_source.trim().is_empty() {
+            let stem = ptrim.trim_end_matches(['.', '…', '-', '—', ' ']);
+            let cur_trim = effective_source.trim();
+            let cont_cur =
+                if cur_trim.starts_with("I ") || cur_trim.starts_with("I'") || !cur_trim.is_ascii()
+                {
+                    cur_trim.to_owned()
+                } else {
+                    let mut chs = cur_trim.chars();
+                    match chs.next() {
+                        Some(first) => format!("{}{}", first.to_ascii_lowercase(), chs.as_str()),
+                        None => String::new(),
+                    }
+                };
+            if !stem.is_empty() && !cont_cur.is_empty() {
+                let sep = if matches!(
+                    source_lang,
+                    TranslationLanguage::Japanese
+                        | TranslationLanguage::ChineseSimplified
+                        | TranslationLanguage::ChineseTraditional
+                ) {
+                    ""
+                } else {
+                    " "
+                };
+                slice.continuation_from_previous =
+                    Some((ptrim.to_owned(), format!("{stem}{sep}{cont_cur}")));
+            }
+        }
+    }
+
     if let Some(sc) = series_context {
         if slice.previous_dialogues.is_empty() && !sc.previous_page_dialogues.is_empty() {
             let take_from = sc.previous_page_dialogues.len().saturating_sub(prev_n);
@@ -971,7 +1099,7 @@ fn build_region_context(
     if let Some(g) = glossary {
         // Match glossary strictly against the active region's source text so locked-term QC
         // never demands terms that appeared only in preceding sliding-window context bubbles.
-        slice.glossary_entries = g.match_relevant(&region.normalized_text, source_lang, 16);
+        slice.glossary_entries = g.match_relevant(effective_source, source_lang, 16);
     }
 
     slice
@@ -1005,6 +1133,13 @@ fn compute_context_signature(ctx: &TranslationContextSlice) -> String {
     for p in &ctx.previous_dialogues {
         h.update(b"P:");
         h.update(p.as_bytes());
+        h.update(b"\n");
+    }
+    if let Some((ref prev, ref comb)) = ctx.continuation_from_previous {
+        h.update(b"C:");
+        h.update(prev.as_bytes());
+        h.update(b"=>");
+        h.update(comb.as_bytes());
         h.update(b"\n");
     }
     for n in &ctx.following_dialogues {

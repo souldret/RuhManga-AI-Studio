@@ -18,8 +18,8 @@ pub use config::{
 pub use engine::OcrEngine;
 pub use error::{OcrError, OcrResultError};
 pub use lines::{
-    ExtractedLine, enhance_contrast_for_retry, estimate_crop_ink_std, extract_text_lines,
-    rotate_90_ccw,
+    ExtractedLine, OCR_LINE_EXTRACTION_VERSION, enhance_contrast_for_retry, estimate_crop_ink_std,
+    extract_text_lines, rotate_90_ccw,
 };
 pub use manga_ocr::{
     MANGA_OCR_INPUT_SIZE, MangaOcrOutput, MangaOcrSession, MangaOcrTokenizer,

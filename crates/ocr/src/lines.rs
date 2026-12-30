@@ -6,6 +6,10 @@ use ruhmanga_image::{ImageBuffer, ImageSize, MaskBuffer, PixelFormat, PixelRect}
 use crate::config::TextOrientation;
 use crate::error::OcrResultError;
 
+/// Version tag embedded in pipeline OCR cache keys so line-extraction upgrades
+/// automatically invalidate stale cached OCR results without touching manual edits.
+pub const OCR_LINE_EXTRACTION_VERSION: &str = "v2-ink-intersect-multiline";
+
 /// Extracted single text line inside a region crop (local coordinates).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ExtractedLine {
@@ -121,6 +125,20 @@ pub fn extract_text_lines(
     }
 
     let rows = extract_bands_1d(&fg, w, h, false)?;
+    // Safety guard: if a dilated segmentation mask merged a tall multi-line bubble into <= 1 band,
+    // verify against pure luminance ink extraction and prefer the multi-line split when cleaner.
+    let rows = if seg_mask.is_some() && rows.len() <= 1 && h >= 56 {
+        let pure_fg = build_ink_foreground_map(crop, 42)?;
+        let pure_rows = extract_bands_1d(&pure_fg, w, h, false)?;
+        if pure_rows.len() >= 2 {
+            pure_rows
+        } else {
+            rows
+        }
+    } else {
+        rows
+    };
+
     if rows.is_empty() {
         return Ok((
             vec![ExtractedLine {
@@ -143,29 +161,66 @@ pub fn extract_text_lines(
     Ok((out, TextOrientation::Horizontal))
 }
 
-/// Builds a binary foreground map (`1` = likely ink, `0` = background) from either a
-/// matching-size segmentation mask or border-relative luminance contrast.
+/// Builds a binary foreground map (`1` = likely ink, `0` = background) from original crop
+/// luminance contrast, optionally gated (intersected) by a matching-size segmentation mask.
+///
+/// Crucially, cleaner segmentation masks are intentionally dilated so adjacent text lines often
+/// merge into one vertical blob. Intersecting `ink_fg & seg_mask` preserves crisp inter-line
+/// whitespace gaps while still suppressing background artwork and speech-bubble borders.
 fn build_foreground_map(
     crop: &ImageBuffer,
     seg_mask: Option<&MaskBuffer>,
 ) -> OcrResultError<Vec<u8>> {
     let w = crop.width() as usize;
     let h = crop.height() as usize;
+    let ink_fg = build_ink_foreground_map(crop, 42)?;
 
     if let Some(m) = seg_mask
         && m.size() == crop.size()
     {
-        let fg_count = m.as_bytes().iter().filter(|&&b| b != 0).count();
+        let mbytes = m.as_bytes();
+        let fg_count = mbytes.iter().filter(|&&b| b != 0).count();
         let total = w * h;
-        // Only trust segmentation mask for line splitting when it isn't empty or nearly solid.
+        // Only use segmentation mask as spatial gate when it isn't empty or nearly solid.
         if fg_count > 0 && (fg_count as f64) < (total as f64) * 0.90 {
-            return Ok(m.as_bytes().iter().map(|&b| u8::from(b != 0)).collect());
+            let mut intersected = vec![0u8; total];
+            let mut inter_count = 0usize;
+            for i in 0..total {
+                if ink_fg[i] != 0 && mbytes[i] != 0 {
+                    intersected[i] = 1;
+                    inter_count += 1;
+                }
+            }
+            if inter_count >= 8 {
+                return Ok(intersected);
+            }
+            // Low-contrast colored text inside mask: retry intersection with a gentler luma threshold.
+            let soft_ink = build_ink_foreground_map(crop, 20)?;
+            inter_count = 0;
+            for i in 0..total {
+                if soft_ink[i] != 0 && mbytes[i] != 0 {
+                    intersected[i] = 1;
+                    inter_count += 1;
+                }
+            }
+            if inter_count >= 8 {
+                return Ok(intersected);
+            }
+            return Ok(mbytes.iter().map(|&b| u8::from(b != 0)).collect());
         }
     }
 
-    // Fallback: compute grayscale luminance and estimate background luminance from the
-    // full-crop histogram median (robust even when dark speech-bubble outlines cover >50%
-    // of the outer crop perimeter; background always occupies the majority of a text crop).
+    Ok(ink_fg)
+}
+
+/// Computes luminance-contrast ink foreground (`|luma - median_bg| >= min_diff`) and suppresses
+/// border-connected speech-bubble outline strokes.
+fn build_ink_foreground_map(crop: &ImageBuffer, min_diff: i16) -> OcrResultError<Vec<u8>> {
+    let w = crop.width() as usize;
+    let h = crop.height() as usize;
+
+    // Estimate background luminance from full-crop histogram median (robust even when dark
+    // speech-bubble outlines cover >50% of the outer crop perimeter).
     let gray = crop.to_grayscale8(Some([255, 255, 255]))?;
     let gbytes = gray.as_bytes();
     let mut hist = [0usize; 256];
@@ -183,11 +238,10 @@ fn build_foreground_map(
         }
     }
 
-    // Any pixel contrasting by >= 42 luma levels from border background is candidate ink
-    // (works equally well for black text on white bubbles AND white text on black bubbles!).
+    // Works equally well for black text on white bubbles AND white text on dark bubbles.
     let mut fg = vec![0u8; w * h];
     for (idx, &val) in gbytes.iter().enumerate() {
-        if (i16::from(val) - bg_luma).abs() >= 42 {
+        if (i16::from(val) - bg_luma).abs() >= min_diff {
             fg[idx] = 1;
         }
     }
@@ -559,6 +613,47 @@ mod tests {
             2,
             "border bubble outlines must not merge lines or spawn spurious edge bands"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn dilated_cleaner_mask_does_not_merge_four_line_english_bubble()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let size = ImageSize::new(131, 142)?;
+        let mut bytes = vec![255u8; 131 * 142 * 3];
+        // Four stacked horizontal English text lines (like "GO / BUY A / WHOLE / BUNCH!")
+        let bands = [(12, 30), (42, 60), (72, 90), (102, 122)];
+        for (y0, y1) in bands {
+            for y in y0..y1 {
+                for x in 20..110 {
+                    let off = (y * 131 + x) * 3;
+                    bytes[off..off + 3].copy_from_slice(&[15, 15, 15]);
+                }
+            }
+        }
+        let img = ImageBuffer::from_raw(size, PixelFormat::Rgb8, bytes)?;
+
+        // Simulate a Task 005 dilated cleaner mask bridging all 4 lines into one solid vertical blob!
+        let mut mask_bytes = vec![0u8; 131 * 142];
+        for y in 8..128 {
+            for x in 14..116 {
+                mask_bytes[y * 131 + x] = 255;
+            }
+        }
+        let dilated_mask =
+            MaskBuffer::from_raw(size, ruhmanga_image::MaskKind::Binary, mask_bytes)?;
+
+        let (lines, orient) =
+            extract_text_lines(&img, Some(&dilated_mask), TextOrientation::Horizontal)?;
+        assert_eq!(orient, TextOrientation::Horizontal);
+        assert_eq!(
+            lines.len(),
+            4,
+            "dilated cleaner mask must not collapse 4 horizontal lines into 1"
+        );
+        for w in lines.windows(2) {
+            assert!(w[0].local_rect.y0() < w[1].local_rect.y0());
+        }
         Ok(())
     }
 }
