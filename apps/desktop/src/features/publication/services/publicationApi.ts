@@ -205,6 +205,9 @@ export const publicationApi = {
   getWebsiteStatus: (): Promise<WebsiteIntegrationStatus> =>
     invoke("get_website_integration_status"),
 
+  revealOutput: (publicationId: string): Promise<string> =>
+    invoke("reveal_publication_output", { publicationId }),
+
   // Live backend events
   listenPublicationEvent: (handler: (evt: PublicationEvent) => void): Promise<UnlistenFn> =>
     listen<PublicationEvent>("publication://event", (e) => handler(e.payload)),

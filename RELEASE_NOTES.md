@@ -1,8 +1,14 @@
-# RuhManga AI Studio — Release Notes (`v1.0.0-rc.4`)
+# RuhManga AI Studio — Release Notes (`v1.0.0-rc.5`)
 
-**Release Channel**: Release Candidate (`1.0.0-rc.4`)  
+**Release Channel**: Release Candidate (`1.0.0-rc.5`)  
 **Target Platform**: Windows x64 (`windows-x86_64`)  
 **Code Signing**: Unsigned (verify integrity via `SHA256SUMS.txt`; Windows SmartScreen warning may appear on first launch)
+
+## Polish, Quality & Maintenance `v1.0.0-rc.5` (Task 023)
+- **Publication Center Redesign**: Eliminated 140 dead Tailwind classes and shipped a dedicated dark-studio 3-column workspace (`publication.css`) with collapsible side panels, 9-position visual watermark grid, PNG/Text switcher, real `clip-path` slider compare mode, stale-preview race rejection, profile-to-controls auto-sync, and Explorer `"Klasörü Aç"` integration (`reveal_publication_output`).
+- **Global Dark Studio Polish**: Added `color-scheme: dark`, custom dark scrollbars, dark native `<select>` popups, styled range/checkbox controls, and unified `.stat-card` styling across Storage, Series, and Backup panels.
+- **Editor Contextual Inspector**: Switching tools automatically focuses the matching inspector tab (`Maske`, `Metin`, `Bölge`).
+- **CUDA & Silent Process Preservation**: Preserved full RTX 3060 CUDA vision + `llama.cpp` acceleration and Task 020 zero-console-popup behavior.
 
 ## Hotfix `v1.0.0-rc.4` (Task 022 — Full RTX 3060 CUDA Vision Acceleration)
 - Provisioned official SHA-256-verified NVIDIA cuDNN `9.14.0.64` (CUDA 13) DLLs in application-local `runtime/` with process-local `SetDllDirectoryW` registration (zero `System32` or global `PATH` changes).

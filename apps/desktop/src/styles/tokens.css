@@ -1,4 +1,6 @@
 :root {
+  color-scheme: dark;
+
   /* Core Neutral Palette — Desktop-Native Dark Studio */
   --bg-canvas: #121318;
   --bg-sidebar: #15161d;

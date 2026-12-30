@@ -6,6 +6,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Polished & Fixed — Task 023 (`v1.0.0-rc.5`, 2026-12-30)
+- **Publication Center Complete Redesign (`PublicationPage.tsx` + `publication.css`)**:
+  - Diagnosed root cause of unstyled Yayın Merkezi: 140 dead Tailwind CSS utility classes with no Tailwind compiler in the project.
+  - Replaced all dead classes with a dedicated dark studio stylesheet (`apps/desktop/src/features/publication/publication.css`) 100% aligned to centralized `tokens.css` & `global.css` variables.
+  - Built collapsible 3-column studio workspace (Chapter Pages | Large Visual Preview | Contextual Property Inspector), 9-position visual watermark grid + Automatic smart placement, PNG vs Text watermark switcher, page distribution controls, collapsible Advanced Options, and Publication History `"Klasörü Aç"` (`reveal_publication_output` Tauri command).
+  - Fixed 5 real bugs: broken slider compare mode (implemented real `clip-path` Master vs Output overlay), stale preview race condition (added monotonic `previewRequestSeq` guard in `usePublicationStore`), profile selection failing to sync local property controls, missing `.stat-card` CSS across 15 usages (`StorageManagementPanel`, `SeriesPage`, `DatabaseBackupPanel`), and unstyled Windows WebView2 scrollbars/dropdowns (`color-scheme: dark` + custom scrollbar/range/checkbox styles).
+- **Interactive Editor Polish**: Contextual tool inspector auto-switching (`setActiveTool` focuses `mask` for brush/eraser/protect/clone, `text` for text tool, `region` for add_region).
+- **Safe Disk Cleanup**: Cleaned regenerable `target/debug/incremental` and `target/debug` test build artifacts after full verification while preserving all AI models, cuDNN 9 / ONNX / llama.cpp runtimes, SQLite databases, and release artifacts.
+
 ### Fixed — Hotfix Task 022 (`v1.0.0-rc.4`, 2026-12-29)
 - Repaired full NVIDIA RTX 3060 GPU acceleration for all ONNX Runtime vision models (`RT-DETR`, `Comic Text Mask`, `PP-OCRv5` EN/KO/ZH, `Manga OCR`, `LaMa`):
   - Provisioned official NVIDIA **cuDNN `9.14.0.64`** (CUDA 13, Windows x64, SHA-256 verified) runtime DLLs (`8` DLLs, `398.04 MiB`) locally inside `runtime\onnxruntime-win-x64-gpu_cuda13-1.31.0\lib\` with zero `System32` or global `PATH` modification.

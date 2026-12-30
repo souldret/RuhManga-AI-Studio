@@ -579,3 +579,55 @@ pub fn get_website_integration_status(
         .website_integration_status()
         .map_err(|e| DesktopError::from_publication(&e))
 }
+
+/// Safely reveals an existing publication's exported ZIP archive or output folder in Windows Explorer.
+/// Strictly constrained to a validated `publication_id` — NEVER accepts arbitrary user paths.
+#[tauri::command]
+pub fn reveal_publication_output(
+    state: State<'_, Arc<DesktopAppState>>,
+    publication_id: String,
+) -> DesktopResult<PathBuf> {
+    let record = state
+        .publication
+        .get_publication_status(&publication_id)
+        .map_err(|e| DesktopError::from_publication(&e))?;
+
+    let target = record
+        .output_zip
+        .map(PathBuf::from)
+        .filter(|p| p.is_file())
+        .or_else(|| record.output_dir.map(PathBuf::from).filter(|p| p.is_dir()))
+        .or_else(|| {
+            record
+                .generation_dir
+                .map(PathBuf::from)
+                .filter(|p| p.is_dir())
+        })
+        .or_else(|| {
+            record
+                .manifest_path
+                .map(PathBuf::from)
+                .and_then(|p| p.parent().map(PathBuf::from))
+                .filter(|p| p.is_dir())
+        })
+        .ok_or_else(|| {
+            DesktopError::not_found(
+                "Yayın çıktı klasörü veya ZIP dosyası bulunamadı.",
+                format!("no output file or folder for publication `{publication_id}`"),
+            )
+        })?;
+
+    #[cfg(target_os = "windows")]
+    {
+        let mut cmd = std::process::Command::new("explorer.exe");
+        if target.is_file() {
+            cmd.arg(format!("/select,{}", target.display()));
+        } else {
+            cmd.arg(&target);
+        }
+        cmd.spawn()
+            .map_err(|e| DesktopError::internal("Dosya Gezgini açılamadı.", e.to_string()))?;
+    }
+
+    Ok(target)
+}

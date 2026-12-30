@@ -183,7 +183,25 @@ export const useEditorStore = create<EditorStoreState>((set, get) => ({
   visibleTileCount: 0,
   visibleNodeCount: 0,
 
-  setActiveTool: (activeTool) => set({ activeTool }),
+  setActiveTool: (activeTool) => {
+    const maskTools = new Set([
+      "brush",
+      "eraser",
+      "protect",
+      "rect_select",
+      "polygon_select",
+      "clone",
+    ]);
+    if (maskTools.has(activeTool)) {
+      set({ activeTool, inspectorTab: "mask" });
+    } else if (activeTool === "text") {
+      set({ activeTool, inspectorTab: "text" });
+    } else if (activeTool === "add_region") {
+      set({ activeTool, inspectorTab: "region" });
+    } else {
+      set({ activeTool });
+    }
+  },
   setInspectorTab: (inspectorTab) => set({ inspectorTab, inspectorCollapsed: false }),
   setInspectorCollapsed: (inspectorCollapsed) => set({ inspectorCollapsed }),
   selectRegion: (selectedRegionId) => {

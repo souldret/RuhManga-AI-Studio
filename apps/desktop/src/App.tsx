@@ -281,7 +281,7 @@ export function App() {
           {!sidebarCollapsed && (
             <div style={{ minWidth: 0 }}>
               <div className="brand-title">RuhManga Studio</div>
-              <div className="brand-subtitle">v{appInfo?.version ?? "1.0.0-rc.3"} · Yerel AI</div>
+              <div className="brand-subtitle">v{appInfo?.version ?? "1.0.0-rc.5"} · Yerel AI</div>
             </div>
           )}
         </div>

@@ -40,6 +40,7 @@ interface PublicationState {
 
   plan: PublicationPlan | null;
   preview: DesktopPublicationPreviewResponse | null;
+  previewRequestSeq: number;
   compareMode: CompareViewMode;
   sliderPosition: number;
   showWatermarkPreview: boolean;
@@ -78,6 +79,7 @@ interface PublicationState {
   prepareActivePlan: () => Promise<ChapterPublicationResult | null>;
   exportActivePublication: (format: "folder" | "zip", destination: string) => Promise<void>;
   verifyPublication: (publicationId: string) => Promise<void>;
+  revealPublicationOutput: (publicationId: string) => Promise<void>;
 
   handlePublicationEvent: (evt: PublicationEvent) => void;
   handlePublicationFinished: (evt: PublicationFinishedEvent) => void;
@@ -112,6 +114,7 @@ export const usePublicationStore = create<PublicationState>((set, get) => ({
 
   plan: null,
   preview: null,
+  previewRequestSeq: 0,
   compareMode: "side_by_side",
   sliderPosition: 50,
   showWatermarkPreview: true,
@@ -259,7 +262,9 @@ export const usePublicationStore = create<PublicationState>((set, get) => ({
     const tid = pageTaskId ?? st.selectedPageTaskId ?? plan?.master_pages[0]?.task_id;
     if (!plan || !tid) return;
     const sIdx = sliceIndex ?? st.selectedSliceIndex;
+    const reqSeq = st.previewRequestSeq + 1;
     set({
+      previewRequestSeq: reqSeq,
       previewLoading: true,
       error: null,
       selectedPageTaskId: tid,
@@ -267,8 +272,14 @@ export const usePublicationStore = create<PublicationState>((set, get) => ({
     });
     try {
       const preview = await publicationApi.renderPreview(plan.plan_id, tid, sIdx, 1600);
+      if (get().previewRequestSeq !== reqSeq) {
+        return;
+      }
       set({ preview, previewLoading: false });
     } catch (err) {
+      if (get().previewRequestSeq !== reqSeq) {
+        return;
+      }
       set({ previewLoading: false, error: toDesktopError(err) });
     }
   },
@@ -312,6 +323,14 @@ export const usePublicationStore = create<PublicationState>((set, get) => ({
       set({ lastVerification, busy: false });
     } catch (err) {
       set({ busy: false, error: toDesktopError(err) });
+    }
+  },
+
+  revealPublicationOutput: async (publicationId) => {
+    try {
+      await publicationApi.revealOutput(publicationId);
+    } catch (err) {
+      set({ error: toDesktopError(err) });
     }
   },
 

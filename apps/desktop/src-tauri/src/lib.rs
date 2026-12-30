@@ -315,6 +315,7 @@ pub fn run() {
             publication_bridge::verify_publication_package,
             publication_bridge::list_publication_history,
             publication_bridge::get_website_integration_status,
+            publication_bridge::reveal_publication_output,
             quality_bridge::get_quality_profiles,
             quality_bridge::get_semantic_evaluator_status,
             quality_bridge::validate_quality_config,

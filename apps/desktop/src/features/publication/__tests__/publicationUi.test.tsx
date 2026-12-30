@@ -35,6 +35,7 @@ vi.mock("../services/publicationApi", () => ({
     verifyPackage: vi.fn(),
     listHistory: vi.fn(),
     getWebsiteStatus: vi.fn(),
+    revealOutput: vi.fn(),
     listenPublicationEvent: vi.fn(),
     listenPublicationFinished: vi.fn(),
   },
@@ -210,13 +211,13 @@ describe("PublicationPage — Yayın Merkezi UI", () => {
     render(<PublicationPage />);
     expect(screen.getByText("Yayın Merkezi")).toBeInTheDocument();
     expect(screen.getByText("ruhmanga.net")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Yayın Hazırlama" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Yayın Profilleri" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Watermark Kütüphanesi" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Bölüm Görselleri" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Optimizasyon" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Yayın Geçmişi" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Site Bağlantısı" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Yayın Hazırlama" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Yayın Profilleri" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Watermark Kütüphanesi" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Bölüm Görselleri" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Optimizasyon" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Yayın Geçmişi" })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Site Bağlantısı" })).toBeInTheDocument();
 
     await waitFor(() => {
       expect(publicationApi.listProfiles).toHaveBeenCalledTimes(1);
@@ -234,7 +235,7 @@ describe("PublicationPage — Yayın Merkezi UI", () => {
   it("honestly displays Site Bağlantısı as Yapılandırılmadı without fake connected state", async () => {
     render(<PublicationPage />);
     await waitFor(() => expect(publicationApi.getWebsiteStatus).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole("button", { name: "Site Bağlantısı" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Site Bağlantısı" }));
     expect(
       screen.getByText("Yapılandırılmadı — Yalnızca Yerel Dışa Aktarma")
     ).toBeInTheDocument();
@@ -247,11 +248,196 @@ describe("PublicationPage — Yayın Merkezi UI", () => {
     render(<PublicationPage />);
     await waitFor(() => expect(publicationApi.listHistory).toHaveBeenCalled());
 
-    fireEvent.click(screen.getByRole("button", { name: "Yayın Profilleri" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Yayın Profilleri" }));
     expect(screen.getByText("RuhManga — Dengeli")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Yayın Geçmişi" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Yayın Geçmişi" }));
     expect(screen.getByText("Chapter 101")).toBeInTheDocument();
     expect(screen.getByText("Yerel Dışa Aktarıldı")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Klasörü Aç" }));
+    await waitFor(() => {
+      expect(publicationApi.revealOutput).toHaveBeenCalledWith("pub-101");
+    });
+  });
+
+  it("rejects stale preview responses when a newer preview request is in flight", async () => {
+    let resolveFirst!: (val: unknown) => void;
+    let resolveSecond!: (val: unknown) => void;
+
+    vi.mocked(publicationApi.renderPreview)
+      .mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolveFirst = r;
+          }) as never
+      )
+      .mockImplementationOnce(
+        () =>
+          new Promise((r) => {
+            resolveSecond = r;
+          }) as never
+      );
+
+    usePublicationStore.setState({
+      plan: {
+        schema_version: 1,
+        plan_id: "plan-1",
+        revision: 1,
+        request: { batch_chapter_id: "bch-1", profile_id: "ruhmanga-balanced" },
+        resolved_profile: {
+          profile_id: "ruhmanga-balanced",
+          profile_name: "RuhManga — Dengeli",
+          profile_revision: 1,
+          template_id: null,
+          template_name: null,
+          series_overrides_applied: false,
+          resolution_chain: ["ruhmanga-balanced"],
+          config: MOCK_PROFILES[0]!.config,
+        },
+        chapter: {
+          batch_id: "b-1",
+          batch_chapter_id: "bch-1",
+          chapter_id: null,
+          series_id: null,
+          series_title: null,
+          chapter_label: "Chapter 1",
+          chapter_folder_token: "Chapter_1",
+          chapter_number_token: "1",
+        },
+        validation: {
+          batch_chapter_id: "bch-1",
+          chapter_label: "Chapter 1",
+          readiness: "ready",
+          technical_valid: true,
+          review_required: false,
+          review_acknowledged: false,
+          review_status: "not_required",
+          expected_pages: 2,
+          eligible_pages: 2,
+          review_required_pages: 0,
+          failed_pages: 0,
+          missing_pages: 0,
+          blocking_errors: [],
+          warnings: [],
+          branding_assets_ok: true,
+          encoder_config_ok: true,
+        },
+        master_pages: [],
+        planned_outputs: [],
+        plan_fingerprint: "fp-1",
+        reusable_publication_id: null,
+        warnings: [],
+        readiness: "ready",
+        review_status: "not_required",
+        source_page_count: 2,
+        output_image_count: 2,
+        branding_image_count: 0,
+        estimated_master_bytes: 200_000,
+        heuristic_only: false,
+      },
+    });
+
+    const p1 = usePublicationStore.getState().renderCurrentPreview("page-1", 0);
+    const p2 = usePublicationStore.getState().renderCurrentPreview("page-2", 0);
+
+    resolveSecond({
+      report: {
+        plan_id: "plan-1",
+        plan_revision: 1,
+        task_id: "page-2",
+        output_filename: "002.webp",
+        master_width: 800,
+        master_height: 1200,
+        output_width: 800,
+        output_height: 1200,
+        resized: false,
+        sliced: false,
+        slice_index: 0,
+        slice_count: 1,
+        master_bytes: 100_000,
+        output_bytes: 40_000,
+        reduction_percent: 60,
+        encode_ms: 12,
+        quality: {
+          expected_format: "webp",
+          verified_format: "webp",
+          format_matches: true,
+          dimensions_preserved: true,
+          alpha_preserved: false,
+          lossless_exact: null,
+          full_psnr_db: 42,
+          full_ssim: 0.992,
+          text_region_psnr_db: null,
+          text_region_ssim: null,
+          high_edge_ssim: null,
+          max_abs_channel_diff: 4,
+          warnings: [],
+          requires_review: false,
+        },
+        watermark: {
+          applied: true,
+          reason: "ok",
+          source_kind: "text",
+          source_summary: "ruhmanga.net",
+          rect_processed: null,
+          width_px: 120,
+          height_px: 24,
+          opacity: 0.8,
+          rotation_degrees: 0,
+          position_used: "bottom_right",
+          manual: false,
+          collision_count: 0,
+          overlap_ratio: 0,
+          heuristic_score: 0.95,
+          heuristic_only: false,
+          warnings: [],
+        },
+        warnings: [],
+      },
+      master_preview: { token: "m2", width: 800, height: 1200, mime_type: "image/png" },
+      output_preview: { token: "o2", width: 800, height: 1200, mime_type: "image/webp" },
+    });
+    await p2;
+    expect(usePublicationStore.getState().preview?.report.task_id).toBe("page-2");
+
+    // Now the stale first request resolves — MUST be ignored!
+    resolveFirst({
+      report: {
+        plan_id: "plan-1",
+        plan_revision: 1,
+        task_id: "page-1",
+        output_filename: "001.webp",
+      },
+    });
+    await p1;
+    expect(usePublicationStore.getState().preview?.report.task_id).toBe("page-2");
+  });
+
+  it("supports 9-position watermark grid selection, PNG/Text toggle, and slider compare mode", async () => {
+    render(<PublicationPage />);
+    await waitFor(() => expect(publicationApi.listProfiles).toHaveBeenCalled());
+
+    const bottomRightBtn = screen.getByRole("button", { name: "Sağ Alt" });
+    fireEvent.click(bottomRightBtn);
+    expect(bottomRightBtn).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "PNG Görsel" }));
+    expect(screen.getByLabelText("PNG Watermark Seç")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Kaydırıcı" }));
+    expect(screen.getByLabelText("Karşılaştırma Kaydırıcısı")).toBeInTheDocument();
+  });
+
+  it("keeps Prepare button disabled without a plan and surfaces backend errors", async () => {
+    vi.mocked(publicationApi.listProfiles).mockRejectedValueOnce(new Error("Backend erişilemiyor"));
+    render(<PublicationPage />);
+
+    const prepareBtn = screen.getByRole("button", { name: /Yayını Hazırla/i });
+    expect(prepareBtn).toBeDisabled();
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("Backend erişilemiyor");
+    });
   });
 });
