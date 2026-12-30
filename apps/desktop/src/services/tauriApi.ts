@@ -15,6 +15,7 @@ import type {
   ExportOutputReport,
   FontDescriptor,
   FontPreviewOutput,
+  GpuAccelerationTestReport,
   ImportedImageInfo,
   JobFinishedEvent,
   JobListEntry,
@@ -89,6 +90,7 @@ export const tauriApi = {
   getAppInfo: () => invoke<AppInfo>("get_app_info"),
   getStartupArgs: () => invoke<StartupCliArgs>("get_startup_args"),
   getStartupStatus: () => invoke<StartupStatus>("get_startup_status"),
+  testGpuAcceleration: () => invoke<GpuAccelerationTestReport>("test_gpu_acceleration"),
   getAppPaths: () => invoke<AppPathsInfo>("get_app_paths"),
 
   importInputImages: (paths: string[]) =>

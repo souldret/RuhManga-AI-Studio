@@ -2520,6 +2520,16 @@ fn compute_pipeline_statistics(
                 )
             })
             .count();
+        s.intentionally_preserved_regions = t
+            .regions
+            .iter()
+            .filter(|u| {
+                u.status == TranslationUnitStatus::Skipped
+                    && u.skip_reason
+                        .as_deref()
+                        .is_some_and(|m| m.contains("punctuation-only silence"))
+            })
+            .count();
         s.failed_translation_regions = t
             .regions
             .iter()
@@ -2572,9 +2582,12 @@ fn compute_pipeline_statistics(
         s.review_required_regions = t.layers.iter().filter(|l| l.requires_review).count();
     }
 
-    if s.detected_text_regions > 0 {
+    let translatable_regions = s
+        .detected_text_regions
+        .saturating_sub(s.intentionally_preserved_regions);
+    if translatable_regions > 0 {
         s.detected_text_coverage_percent =
-            (s.rendered_regions as f64) * 100.0 / (s.detected_text_regions as f64);
+            ((s.rendered_regions as f64) * 100.0 / (translatable_regions as f64)).min(100.0);
     } else {
         s.detected_text_coverage_percent = 100.0;
     }
@@ -2611,7 +2624,10 @@ fn determine_final_job_status(stats: &PipelineStatistics, config: &PipelineConfi
             }
         };
     }
-    if stats.review_required_regions > 0 || stats.preserved_regions > 0 {
+    let unresolved_preserved = stats
+        .preserved_regions
+        .saturating_sub(stats.intentionally_preserved_regions);
+    if stats.review_required_regions > 0 || unresolved_preserved > 0 {
         return JobStatus::CompletedWithReview;
     }
     JobStatus::Completed

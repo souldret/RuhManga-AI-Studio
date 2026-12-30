@@ -79,19 +79,29 @@ pub fn run() {
             let handle = app.handle().clone();
 
             // Lightweight bounded background telemetry publisher (stops cleanly on shutdown).
+            // Polls faster (~1.2s with fresh GPU query) while an AI job/batch is actively running,
+            // and drops back to the configured quiet idle cadence when no work is in flight.
             std::thread::spawn(move || {
                 let mut tick = 0u64;
                 while !stop_for_telemetry.load(Ordering::Relaxed) {
-                    let poll_ms = state_for_telemetry
-                        .get_settings()
-                        .map(|s| s.telemetry_poll_interval_ms)
-                        .unwrap_or(2000)
-                        .clamp(1000, 30_000);
-                    let refresh_gpu = tick.is_multiple_of(2);
+                    let active_work = state_for_telemetry.has_any_active_work();
+                    let poll_ms = if active_work {
+                        1200
+                    } else {
+                        state_for_telemetry
+                            .get_settings()
+                            .map(|s| s.telemetry_poll_interval_ms)
+                            .unwrap_or(2000)
+                            .clamp(1000, 30_000)
+                    };
+                    if active_work {
+                        let _ = state_for_telemetry.telemetry_sample(true);
+                    }
+                    let refresh_worker = active_work || tick.is_multiple_of(2);
                     if let Ok(snap) = state_for_telemetry.resource_status() {
                         let _ = handle.emit("telemetry://update", &snap);
                     }
-                    if refresh_gpu && let Ok(ws) = state_for_telemetry.worker_status() {
+                    if refresh_worker && let Ok(ws) = state_for_telemetry.worker_status() {
                         let _ = handle.emit("worker://status", &ws);
                     }
                     tick = tick.saturating_add(1);
@@ -132,6 +142,7 @@ pub fn run() {
             commands::get_app_info,
             commands::get_startup_args,
             commands::get_startup_status,
+            commands::test_gpu_acceleration,
             commands::get_app_paths,
             commands::get_capabilities,
             commands::import_input_images,

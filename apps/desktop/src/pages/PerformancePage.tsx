@@ -1,6 +1,9 @@
-import { Activity, Cpu, HardDrive, RefreshCw, Server } from "lucide-react";
+import { useState } from "react";
+import { Activity, CheckCircle2, Cpu, HardDrive, RefreshCw, Server, Zap } from "lucide-react";
 import { Sparkline } from "../components/Sparkline";
+import { normalizeError, tauriApi } from "../services/tauriApi";
 import { useDesktopStore } from "../stores/useDesktopStore";
+import type { GpuAccelerationTestReport } from "../types/backend";
 import { formatBytes, memoryPressureLabel } from "../utils/format";
 
 export function PerformancePage() {
@@ -8,7 +11,26 @@ export function PerformancePage() {
   const history = useDesktopStore((s) => s.telemetryHistory);
   const worker = useDesktopStore((s) => s.worker);
   const runtime = useDesktopStore((s) => s.runtime);
+  const activeJobId = useDesktopStore((s) => s.activeJobId);
   const refreshTelemetry = useDesktopStore((s) => s.refreshTelemetry);
+
+  const [gpuTesting, setGpuTesting] = useState(false);
+  const [gpuTestReport, setGpuTestReport] = useState<GpuAccelerationTestReport | null>(null);
+  const [gpuTestError, setGpuTestError] = useState<string | null>(null);
+
+  const handleTestGpu = async () => {
+    setGpuTesting(true);
+    setGpuTestError(null);
+    try {
+      const res = await tauriApi.testGpuAcceleration();
+      setGpuTestReport(res);
+      await refreshTelemetry();
+    } catch (err) {
+      setGpuTestError(normalizeError(err).message);
+    } finally {
+      setGpuTesting(false);
+    }
+  };
 
   const gpu0 = telemetry?.telemetry.gpus[0];
   const cpuSeries = history.map((p) => p.cpuPct);
@@ -32,11 +54,48 @@ export function PerformancePage() {
           </p>
         </div>
         <div className="header-actions">
+          <button
+            type="button"
+            className="btn btn-primary"
+            disabled={gpuTesting}
+            onClick={() => void handleTestGpu()}
+          >
+            <Zap size={14} /> {gpuTesting ? "GPU Test Ediliyor..." : "GPU Hızlandırmasını Test Et"}
+          </button>
           <button type="button" className="btn" onClick={refreshTelemetry}>
             <RefreshCw size={14} /> Şimdi Ölç
           </button>
         </div>
       </div>
+
+      {gpuTestError && (
+        <div className="alert alert-err">
+          <strong>GPU Hızlandırma Testi Başarısız</strong>
+          <span>{gpuTestError}</span>
+        </div>
+      )}
+
+      {gpuTestReport && (
+        <div className={`alert ${gpuTestReport.success ? "alert-ok" : "alert-warn"}`}>
+          <strong style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <CheckCircle2 size={14} />
+            {gpuTestReport.success
+              ? "GPU Hızlandırması Doğrulandı"
+              : "GPU Hızlandırması Kısmi / Başlatılamadı"}
+          </strong>
+          <span>{gpuTestReport.summary}</span>
+          <span className="mono" style={{ fontSize: 11 }}>
+            GPU: {gpuTestReport.gpu_name ?? "Algılanmadı"} · Görsel:{" "}
+            {gpuTestReport.effective_vision_provider} · Çeviri CUDA:{" "}
+            {gpuTestReport.translation_cuda_ready ? "Hazır" : "Hazır Değil"} · Süre:{" "}
+            {gpuTestReport.duration_ms.toFixed(0)} ms
+            {gpuTestReport.worker_pid ? ` · Worker PID ${gpuTestReport.worker_pid}` : ""}
+          </span>
+          {gpuTestReport.suggested_action && (
+            <span style={{ fontSize: 11.5 }}>{gpuTestReport.suggested_action}</span>
+          )}
+        </div>
+      )}
 
       <div className="grid-4">
         <div className="card">
@@ -133,25 +192,62 @@ export function PerformancePage() {
 
       <div className="grid-2">
         <div className="card">
-          <h2 className="card-title">GPU ve Süreç Başına VRAM Raporlaması</h2>
+          <h2 className="card-title">
+            <span>GPU ve VRAM Durumu</span>
+            {gpu0 ? (
+              runtime?.cuda_driver_detected && runtime?.cuda_cudnn9_detected ? (
+                <span className="badge badge-ok">
+                  {activeJobId
+                    ? "CUDA Aktif (İşlem Sürüyor)"
+                    : "CUDA hazır — aktif AI işlemi yok"}
+                </span>
+              ) : (
+                <span className="badge badge-warn">Kısmi CUDA (cuDNN 9 Eksik)</span>
+              )
+            ) : (
+              <span className="badge badge-neutral">CPU Modu</span>
+            )}
+          </h2>
           {gpu0 ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 6, fontSize: 12.5 }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, fontSize: 12.5 }}>
               <div>
                 <strong>{gpu0.name}</strong> (Sıcaklık:{" "}
-                {gpu0.temperature_celsius != null ? `${gpu0.temperature_celsius} °C` : "Bilinmiyor"}
-                , Yük:{" "}
+                {gpu0.temperature_celsius != null
+                  ? `${gpu0.temperature_celsius.toFixed(1)} °C`
+                  : "Bilinmiyor"}
+                , GPU Yükü:{" "}
                 {gpu0.gpu_utilization_percent != null
                   ? `%${gpu0.gpu_utilization_percent.toFixed(0)}`
                   : "Bilinmiyor"}
                 )
               </div>
-              <div style={{ color: "var(--text-secondary)" }}>
-                Süreç bazlı VRAM ölçümü:{" "}
-                <span className="badge badge-neutral">{gpu0.per_process_vram_state}</span>
+              <div className="grid-3" style={{ gap: 8 }}>
+                <div className="stat-card">
+                  <span className="stat-label">Toplam VRAM</span>
+                  <strong>{formatBytes(gpu0.total_vram_bytes)}</strong>
+                </div>
+                <div className="stat-card">
+                  <span className="stat-label">Kullanılan (Cihaz)</span>
+                  <strong>{formatBytes(gpu0.used_vram_bytes)}</strong>
+                </div>
+                <div className="stat-card">
+                  <span className="stat-label">Boş VRAM</span>
+                  <strong>
+                    {gpu0.total_vram_bytes != null && gpu0.used_vram_bytes != null
+                      ? formatBytes(Math.max(0, gpu0.total_vram_bytes - gpu0.used_vram_bytes))
+                      : "Bilinmiyor"}
+                  </strong>
+                </div>
+              </div>
+              <div style={{ fontSize: 11.5, color: "var(--text-secondary)" }}>
+                Süreç bazlı VRAM:{" "}
+                {gpu0.per_process_vram_state === "unavailable"
+                  ? "Windows sürücü modu nedeniyle süreç bazlı VRAM ölçülemiyor (bu GPU'nun kapalı olduğu anlamına gelmez)."
+                  : gpu0.per_process_vram_state}
               </div>
               {gpu0.wddm_limitation_note && (
-                <div style={{ fontSize: 11.5, color: "var(--text-muted)" }}>
-                  Not: {gpu0.wddm_limitation_note}
+                <div style={{ fontSize: 11, color: "var(--text-muted)" }}>
+                  Teknik not: {gpu0.wddm_limitation_note}
                 </div>
               )}
             </div>

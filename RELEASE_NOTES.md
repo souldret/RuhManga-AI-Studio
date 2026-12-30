@@ -1,8 +1,14 @@
-# RuhManga AI Studio — Release Notes (`v1.0.0-rc.7`)
+# RuhManga AI Studio — Release Notes (`v1.0.0-rc.8`)
 
-**Release Channel**: Release Candidate (`1.0.0-rc.7`)  
+**Release Channel**: Release Candidate (`1.0.0-rc.8`)  
 **Target Platform**: Windows x64 (`windows-x86_64`)  
 **Code Signing**: Unsigned (verify integrity via `SHA256SUMS.txt`; Windows SmartScreen warning may appear on first launch)
+
+## GPU Hotfix `v1.0.0-rc.8` (Task 026 — Explicit CUDA Repair, Live Telemetry & Hardware Screen)
+- Fixed explicit `CUDA` device selection failing on `RT-DETR` and other real vision models due to ONNX Runtime `.with_disable_cpu_fallback()` rejecting scalar `Shape` nodes (preserving `cuda_ep.error_on_failure()` strict CUDA enforcement).
+- Added active-inference `1.2 s` live GPU telemetry polling during running jobs while keeping quiet idle polling and Task 020 `CREATE_NO_WINDOW`.
+- Added real isolated-worker **`GPU Hızlandırmasını Test Et`** button (`test_gpu_acceleration`) and clear Turkish CUDA/WDDM VRAM explanations on the `Donanım` screen.
+- Fixed false `CompletedWithReview` / `75%` coverage warnings caused by intentionally preserved silence bubbles (`......`).
 
 ## Translation Quality Hotfix `v1.0.0-rc.7` (Task 025 — Context-Aware Natural Turkish Dialogue)
 - Normalized visual OCR line breaks and English comic ALL-CAPS lettering into natural sentence case before `Hy-MT3` inference (eliminating literal word-by-word translations like `"GÖRÜYORUM."` / `"SONRA YAPACAĞIM..."` and ALL-CAPS hallucinations like `"DOSTLUK DEMETİ"`).

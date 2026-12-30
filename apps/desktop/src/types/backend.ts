@@ -395,6 +395,20 @@ export interface StageCacheClearReport {
   freed_bytes: number;
 }
 
+export interface GpuAccelerationTestReport {
+  success: boolean;
+  gpu_name: string | null;
+  onnx_runtime_version: string | null;
+  cudnn9_available: boolean;
+  worker_pid: number | null;
+  job_object_active: boolean;
+  effective_vision_provider: string;
+  translation_cuda_ready: boolean;
+  duration_ms: number;
+  summary: string;
+  suggested_action: string | null;
+}
+
 export interface ModelDownloadProgressEvent {
   model_id: string;
   filename: string;

@@ -69,6 +69,13 @@ pub fn get_startup_status(state: State<'_, Arc<DesktopAppState>>) -> DesktopResu
 }
 
 #[tauri::command]
+pub fn test_gpu_acceleration(
+    state: State<'_, Arc<DesktopAppState>>,
+) -> DesktopResult<crate::state::GpuAccelerationTestReport> {
+    state.test_gpu_acceleration()
+}
+
+#[tauri::command]
 pub fn get_app_paths(state: State<'_, Arc<DesktopAppState>>) -> AppPathsInfo {
     state.paths.clone()
 }

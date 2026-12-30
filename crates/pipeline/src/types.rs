@@ -428,6 +428,10 @@ pub struct PipelineStatistics {
     pub failed_cleaning_regions: usize,
     pub rendered_regions: usize,
     pub preserved_regions: usize,
+    /// Regions intentionally preserved untouched because they require no translation
+    /// (e.g. punctuation-only silence bubbles such as `......`), excluded from unresolved counts.
+    #[serde(default)]
+    pub intentionally_preserved_regions: usize,
     pub rolled_back_regions: usize,
     pub failed_rendering_regions: usize,
     pub review_required_regions: usize,

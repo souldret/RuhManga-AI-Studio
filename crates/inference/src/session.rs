@@ -814,7 +814,11 @@ fn create_session_with_policy(
             Ok((session, EffectiveProvider::Cpu, None))
         }
         ComputeDevice::Cuda => {
-            let session = build_cuda_session(runtime, source, config, true)?;
+            // `cuda_ep.error_on_failure()` strictly enforces CUDA provider initialization (never
+            // silently falling back to CPU-only if CUDA/cuDNN is unavailable), while allowing
+            // standard ONNX Runtime graph partitioning for tiny scalar Shape/ConstantOfShape ops
+            // required by real vision models (RT-DETR, PP-OCRv5, Manga OCR, LaMa).
+            let session = build_cuda_session(runtime, source, config, false)?;
             Ok((
                 session,
                 EffectiveProvider::Cuda {

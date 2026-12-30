@@ -6,6 +6,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — GPU Hotfix Task 026 (`v1.0.0-rc.8`, 2026-12-31)
+- **Fixed Explicit `CUDA` Device Selection Failure (`crates/inference/src/session.rs`)**:
+  - Diagnosed root cause from real user desktop job logs (`job-1798663745855-230b5f2d-002`): selecting `ComputeDevice::Cuda` explicitly in the desktop UI failed at `RT-DETR` with `This session contains graph nodes that are assigned to the default CPU EP, but fallback to CPU EP has been explicitly disabled by the user`.
+  - Removed `.with_disable_cpu_fallback()` from `ComputeDevice::Cuda` while preserving `cuda_ep.error_on_failure()`, so explicit CUDA mode strictly fails if CUDA/cuDNN is unavailable (never silently falling back to CPU-only) while allowing standard ONNX Runtime hybrid partitioning for tiny scalar `Shape`/`ConstantOfShape` nodes required by real vision models (`RT-DETR`, `Comic Text Mask`, `PP-OCRv5`, `Manga OCR`, `LaMa`).
+- **Active-Inference GPU Telemetry & Hardware Screen Polish (`apps/desktop/src-tauri/src/{lib,state,commands}.rs`, `PerformancePage.tsx`)**:
+  - Upgraded the background telemetry publisher to refresh GPU utilization & VRAM every `1.2 s` while an AI job/batch is actively running (and stay at quiet idle cadence when idle, preserving Task 020 `CREATE_NO_WINDOW`).
+  - Added real isolated-worker **`GPU Hızlandırmasını Test Et`** command (`test_gpu_acceleration`) and polished `PerformancePage` with clear Turkish WDDM & CUDA status (`CUDA hazır — aktif AI işlemi yok`, `Windows sürücü modu nedeniyle süreç bazlı VRAM ölçülemiyor`, separated Total / Device Used / Free VRAM).
+- **Silence Bubble Coverage Accuracy (`crates/pipeline/src/{types,engine}.rs`)**:
+  - Added `intentionally_preserved_regions` to `PipelineStatistics` so intentionally preserved punctuation-only silence bubbles (`......`) do not trigger false `CompletedWithReview` / `75.0%` coverage warnings when all translatable dialogue regions succeed cleanly.
+
 ### Fixed — Translation Quality Hotfix Task 025 (`v1.0.0-rc.7`, 2026-12-30)
 - **Context-Aware Natural Turkish Manga Translation (`crates/translation/src/{normalization,prompt,engine}.rs`, `prompts/translation/hy-mt3/context.txt`)**:
   - Added `prepare_source_for_translation` to normalize visual speech-bubble line breaks into natural sentences (preserving structured system-window key/value lines and CJK joining) and convert English comic ALL-CAPS lettering (`I\nSEE.`, `THEN\nI'LL...`, `GO\nBUY A\nWHOLE\nBUNCH!`) into natural sentence case (`I see.`, `Then I'll...`, `Go buy a whole bunch!`) while preserving `"I"` contractions and RPG/manga acronyms (`HP`, `MP`, `LV`, `OK`).

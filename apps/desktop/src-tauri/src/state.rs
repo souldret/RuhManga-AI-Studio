@@ -241,6 +241,22 @@ pub struct RuntimeStatusSummary {
     pub effective_profile: String,
 }
 
+/// Real isolated-worker GPU acceleration verification report returned by `test_gpu_acceleration`.
+#[derive(Debug, Clone, Serialize)]
+pub struct GpuAccelerationTestReport {
+    pub success: bool,
+    pub gpu_name: Option<String>,
+    pub onnx_runtime_version: Option<String>,
+    pub cudnn9_available: bool,
+    pub worker_pid: Option<u32>,
+    pub job_object_active: bool,
+    pub effective_vision_provider: String,
+    pub translation_cuda_ready: bool,
+    pub duration_ms: f64,
+    pub summary: String,
+    pub suggested_action: Option<String>,
+}
+
 /// Full diagnostics bundle returned by `get_diagnostics` and exported by `export_diagnostics_report`.
 #[derive(Debug, Clone, Serialize)]
 pub struct DesktopDiagnosticsBundle {
@@ -1683,6 +1699,101 @@ impl DesktopAppState {
             recommended_translation_device: rec.recommended_translation_device,
             effective_profile: format!("{:?}", rec.effective_profile),
         })
+    }
+
+    /// Runs a real isolated vision-worker CUDA readiness & handshake test without loading
+    /// ONNX Runtime into the main desktop UI process, then releases worker resources cleanly.
+    pub fn test_gpu_acceleration(&self) -> DesktopResult<GpuAccelerationTestReport> {
+        let started = Instant::now();
+        let rt = self.runtime_status()?;
+        let (hw, _rec) = self.hardware_info()?;
+        let gpu_name = hw.system.gpus.first().map(|g| g.model.clone());
+
+        let mut cfg = ruhmanga_pipeline::WorkerSupervisorConfig::for_models_root(
+            self.paths.models_dir.clone(),
+        );
+        if let Some(ref wp) = rt.vision_worker_path {
+            cfg.explicit_worker_executable = Some(wp.clone());
+        }
+        if let Some(ref op) = rt.onnx_runtime_path {
+            cfg.runtime_library_path = Some(op.clone());
+        }
+        let sup = ruhmanga_pipeline::WorkerSupervisor::new(
+            cfg,
+            ruhmanga_resources::ResourceEventQueue::new(32),
+        );
+
+        match sup.ensure_started() {
+            Ok(hs) => {
+                let job_object_active = sup.snapshot().job_object_active;
+                let _ = sup.shutdown();
+                let vision_cuda =
+                    rt.cuda_driver_detected && hs.cuda_provider_compiled && hs.cudnn9_detected;
+                let effective_vision_provider = if vision_cuda {
+                    "CUDAExecutionProvider (device 0)".to_owned()
+                } else {
+                    "CPUExecutionProvider".to_owned()
+                };
+                let translation_cuda_ready = rt.cuda_driver_detected && rt.llama_server_found;
+                let success = vision_cuda && translation_cuda_ready;
+                let ort_ver_display = hs.onnxruntime_version.as_deref().unwrap_or("bilinmiyor");
+                let summary = if success {
+                    format!(
+                        "CUDA doğrulandı — Görsel ({effective_vision_provider}, ONNX {ort_ver_display}, cuDNN 9 aktif) ve Çeviri (llama.cpp CUDA) hazır."
+                    )
+                } else if !rt.cuda_driver_detected {
+                    "NVIDIA CUDA uyumlu GPU algılanmadı; sistem kontrollü CPU modunda çalışır."
+                        .to_owned()
+                } else if !hs.cudnn9_detected {
+                    "NVIDIA GPU algılandı ancak cuDNN 9 (cudnn64_9.dll) eksik; görsel modeller CPU, çeviri CUDA kullanır."
+                        .to_owned()
+                } else {
+                    "Görsel CUDA hazır ancak yerel llama-server.exe bulunamadı.".to_owned()
+                };
+                let suggested_action = if success {
+                    None
+                } else if !hs.cudnn9_detected && rt.cuda_driver_detected {
+                    Some(
+                        "Resmi NVIDIA cuDNN 9 (CUDA 13) DLL dosyalarını uygulamanın runtime klasörüne yerleştirin."
+                            .to_owned(),
+                    )
+                } else {
+                    Some(
+                        "Sorun Giderme ekranından çalışma zamanı dosyalarını kontrol edin."
+                            .to_owned(),
+                    )
+                };
+                Ok(GpuAccelerationTestReport {
+                    success,
+                    gpu_name,
+                    onnx_runtime_version: hs.onnxruntime_version,
+                    cudnn9_available: hs.cudnn9_detected,
+                    worker_pid: Some(hs.worker_pid),
+                    job_object_active,
+                    effective_vision_provider,
+                    translation_cuda_ready,
+                    duration_ms: started.elapsed().as_secs_f64() * 1000.0,
+                    summary,
+                    suggested_action,
+                })
+            }
+            Err(err) => Ok(GpuAccelerationTestReport {
+                success: false,
+                gpu_name,
+                onnx_runtime_version: None,
+                cudnn9_available: rt.cuda_cudnn9_detected,
+                worker_pid: None,
+                job_object_active: false,
+                effective_vision_provider: "Başlatılamadı".to_owned(),
+                translation_cuda_ready: rt.cuda_driver_detected && rt.llama_server_found,
+                duration_ms: started.elapsed().as_secs_f64() * 1000.0,
+                summary: format!("GPU hızlandırması başlatılamadı: {err}"),
+                suggested_action: Some(
+                    "ruhmanga-vision-worker.exe ve onnxruntime.dll dosyalarının mevcut olduğunu doğrulayın."
+                        .to_owned(),
+                ),
+            }),
+        }
     }
 
     pub fn startup_status(&self) -> DesktopResult<StartupStatus> {
