@@ -8,7 +8,7 @@ use crate::error::OcrResultError;
 
 /// Version tag embedded in pipeline OCR cache keys so line-extraction upgrades
 /// automatically invalidate stale cached OCR results without touching manual edits.
-pub const OCR_LINE_EXTRACTION_VERSION: &str = "v2-ink-intersect-multiline";
+pub const OCR_LINE_EXTRACTION_VERSION: &str = "v3-ink-intersect-valley-split";
 
 /// Extracted single text line inside a region crop (local coordinates).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -428,6 +428,17 @@ fn extract_bands_1d(
         merged = cleaned;
     }
 
+    // For horizontal multi-line shout bubbles with very tight leading or overlapping italic
+    // ascenders/punctuation (e.g. comma descenders bridging two lines so proj[y] never hits 0),
+    // split tall merged bands at deep inter-line projection valleys (>= 76% ink density drop).
+    if !vertical {
+        let mut valley_split = Vec::with_capacity(merged.len());
+        for (s, e) in merged {
+            valley_split.extend(split_tall_band_by_valleys(&proj, s, e));
+        }
+        merged = valley_split;
+    }
+
     // Compute tight cross-axis bounds for each surviving band and add 4 px safety pad.
     let pad = 4usize;
     let mut rects = Vec::with_capacity(merged.len());
@@ -477,6 +488,72 @@ fn extract_bands_1d(
     }
 
     Ok(rects)
+}
+
+/// Splits a tall horizontal text band (`height >= 54 px`) at deep inter-line projection valleys
+/// where horizontal ink density drops to `<= 24%` of the weaker neighboring line peak.
+///
+/// Handles bold/italic shout bubbles with tight leading or descender punctuation (e.g. `,`, `?!`)
+/// without splitting single giant glyphs whose vertical stems keep mid-row ink high.
+fn split_tall_band_by_valleys(proj: &[usize], s: usize, e: usize) -> Vec<(usize, usize)> {
+    const MIN_BAND_HEIGHT_FOR_VALLEY_SPLIT: usize = 54;
+    const MIN_LINE_HEIGHT: usize = 18;
+
+    if e.saturating_sub(s) < MIN_BAND_HEIGHT_FOR_VALLEY_SPLIT {
+        return vec![(s, e)];
+    }
+
+    let mut candidates: Vec<(usize, usize)> = Vec::new();
+    for y in (s + MIN_LINE_HEIGHT)..=(e - MIN_LINE_HEIGHT) {
+        let l0 = y.saturating_sub(28).max(s);
+        let l1 = y.saturating_sub(3).max(s);
+        let r0 = (y + 4).min(e);
+        let r1 = (y + 29).min(e);
+        if l1 <= l0 || r1 <= r0 {
+            continue;
+        }
+        let left_peak = proj[l0..l1].iter().copied().max().unwrap_or(0);
+        let right_peak = proj[r0..r1].iter().copied().max().unwrap_or(0);
+        let min_peak = left_peak.min(right_peak);
+        if min_peak >= 12 && proj[y].saturating_mul(100) <= min_peak.saturating_mul(24) {
+            candidates.push((proj[y], y));
+        }
+    }
+
+    if candidates.is_empty() {
+        return vec![(s, e)];
+    }
+
+    // Greedily pick deepest valleys first while maintaining >= MIN_LINE_HEIGHT spacing.
+    candidates.sort_by_key(|&(ink, y)| (ink, y));
+    let mut splits: Vec<usize> = Vec::new();
+    for &(_ink, y) in &candidates {
+        let far_enough = splits.iter().all(|&sy| sy.abs_diff(y) >= MIN_LINE_HEIGHT);
+        if far_enough
+            && y.saturating_sub(s) >= MIN_LINE_HEIGHT
+            && e.saturating_sub(y) >= MIN_LINE_HEIGHT
+        {
+            splits.push(y);
+        }
+    }
+
+    if splits.is_empty() {
+        return vec![(s, e)];
+    }
+
+    splits.sort_unstable();
+    let mut out = Vec::with_capacity(splits.len() + 1);
+    let mut cur = s;
+    for sp in splits {
+        if sp > cur {
+            out.push((cur, sp));
+            cur = sp;
+        }
+    }
+    if e > cur {
+        out.push((cur, e));
+    }
+    out
 }
 
 /// Rotates an `ImageBuffer` 90 degrees counter-clockwise (used if converting vertical Latin
@@ -654,6 +731,44 @@ mod tests {
         for w in lines.windows(2) {
             assert!(w[0].local_rect.y0() < w[1].local_rect.y0());
         }
+        Ok(())
+    }
+
+    #[test]
+    fn splits_tight_leading_shout_bubble_with_punctuation_bridge()
+    -> Result<(), Box<dyn std::error::Error>> {
+        // Simulates "ATTENTION," / "EVERYONE!" where a comma bridges the tight gap between lines.
+        let size = ImageSize::new(300, 120)?;
+        let mut bytes = vec![255u8; 300 * 120 * 3];
+        // Line 1: y=20..48, stroke bars across x=30..270 (leaves >70% white background)
+        for y in 20..48 {
+            for x in (30..270).step_by(2) {
+                let off = (y * 300 + x) * 3;
+                bytes[off..off + 3].copy_from_slice(&[10, 10, 10]);
+            }
+        }
+        // Comma descender bridging y=48..54 at x=260..268 (8px wide ink bridge!)
+        for y in 48..54 {
+            for x in 260..268 {
+                let off = (y * 300 + x) * 3;
+                bytes[off..off + 3].copy_from_slice(&[10, 10, 10]);
+            }
+        }
+        // Line 2: y=54..84, stroke bars across x=35..265
+        for y in 54..84 {
+            for x in (35..265).step_by(2) {
+                let off = (y * 300 + x) * 3;
+                bytes[off..off + 3].copy_from_slice(&[10, 10, 10]);
+            }
+        }
+        let img = ImageBuffer::from_raw(size, PixelFormat::Rgb8, bytes)?;
+        let (lines, orient) = extract_text_lines(&img, None, TextOrientation::Horizontal)?;
+        assert_eq!(orient, TextOrientation::Horizontal);
+        assert_eq!(
+            lines.len(),
+            2,
+            "valley splitting must separate tight-leading lines even when punctuation bridges the gap"
+        );
         Ok(())
     }
 }

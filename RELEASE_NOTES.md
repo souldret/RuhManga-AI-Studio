@@ -1,8 +1,13 @@
-# RuhManga AI Studio — Release Notes (`v1.0.0-rc.8`)
+# RuhManga AI Studio — Release Notes (`v1.0.0-rc.9`)
 
-**Release Channel**: Release Candidate (`1.0.0-rc.8`)  
+**Release Channel**: Release Candidate (`1.0.0-rc.9`)  
 **Target Platform**: Windows x64 (`windows-x86_64`)  
 **Code Signing**: Unsigned (verify integrity via `SHA256SUMS.txt`; Windows SmartScreen warning may appear on first launch)
+
+## Webtoon Coverage Hotfix `v1.0.0-rc.9` (Task 027 — Tight-Leading Shout Bubble OCR & Long Webtoon Completeness)
+- Added adaptive horizontal projection-valley splitting (`split_tall_band_by_valleys` in `crates/ocr/src/lines.rs`) so bold/italic shout bubbles with tight leading or punctuation descenders (`ATTENTION, / EVERYONE!`, `WHY DID / THEY REFUSE / TO USE THE GIFTS / I GAVE THEM?!`) split cleanly into individual lines instead of collapsing into 1 garbled band.
+- Bumped `OCR_LINE_EXTRACTION_VERSION` (`"v3-ink-intersect-valley-split"`) to automatically invalidate stale `rc.8` cached OCR results on upgrade.
+- Verified 9/9 real dialogue bubbles translated, cleaned, and rendered end-to-end on the `750×14,893` English webtoon strip (`0001_stitched.webp`) with zero manga regression and full RTX 3060 CUDA acceleration.
 
 ## GPU Hotfix `v1.0.0-rc.8` (Task 026 — Explicit CUDA Repair, Live Telemetry & Hardware Screen)
 - Fixed explicit `CUDA` device selection failing on `RT-DETR` and other real vision models due to ONNX Runtime `.with_disable_cpu_fallback()` rejecting scalar `Shape` nodes (preserving `cuda_ep.error_on_failure()` strict CUDA enforcement).

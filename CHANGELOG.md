@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed — Webtoon Coverage Hotfix Task 027 (`v1.0.0-rc.9`, 2026-12-31)
+- **Repaired Untouched Tight-Leading Shout Bubbles in Long English Webtoons (`crates/ocr/src/lines.rs`)**:
+  - Diagnosed exact root cause from RIOT's real `750×14,893` webtoon job (`job-1798667498138-230b5f2d-001`): RT-DETR detected both untouched shout bubbles (`region-0020` `conf=0.956` and `region-0024` `conf=0.931`), but bold italic shout lettering with tight leading and overlapping comma/descender tips bridged the horizontal whitespace gap so `extract_bands_1d` collapsed all lines into 1 band (`"T"` and `"AEVTERNONO!"`), which safely caused Cleaner to preserve them untouched.
+  - Added `split_tall_band_by_valleys` to split tall merged horizontal bands (`height >= 54 px`) at deep inter-line projection valleys (`<= 24%` of weaker neighboring line peak, `>= 18 px` line spacing), recovering `region-0020` (`WHY DID / THEY REFUSE / TO USE THE GIFTS / I GAVE THEM?!`, `conf=0.959`) and `region-0024` (`ATTENTION, / EVERYONE!`, `conf=0.928`) across all 9/9 webtoon dialogue bubbles.
+  - Bumped `OCR_LINE_EXTRACTION_VERSION` to `"v3-ink-intersect-valley-split"` so stale `rc.8` cached OCR failures automatically invalidate without touching manual edits.
+
 ### Fixed — GPU Hotfix Task 026 (`v1.0.0-rc.8`, 2026-12-31)
 - **Fixed Explicit `CUDA` Device Selection Failure (`crates/inference/src/session.rs`)**:
   - Diagnosed root cause from real user desktop job logs (`job-1798663745855-230b5f2d-002`): selecting `ComputeDevice::Cuda` explicitly in the desktop UI failed at `RT-DETR` with `This session contains graph nodes that are assigned to the default CPU EP, but fallback to CPU EP has been explicitly disabled by the user`.
