@@ -132,6 +132,57 @@ pub fn normalize_ocr_text(raw: &str, apply_nfkc: bool) -> String {
         .join("\n")
 }
 
+/// Repairs obvious OCR `'0'`-for-`'O'` substitutions strictly inside alphabetic Latin words
+/// (e.g., `"SO0O"` -> `"SOOO"`, `"G00D"` -> `"GOOD"`) while preserving genuine numbers,
+/// RPG stats (`HP 500`, `Lv.99`), years (`2027`), and alphanumeric codes (`v2`, `3D`).
+#[must_use]
+pub fn repair_latin_digit_confusables(text: &str) -> String {
+    let chars: Vec<char> = text.chars().collect();
+    let n = chars.len();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0usize;
+    while i < n {
+        if chars[i].is_ascii_alphanumeric() {
+            let start = i;
+            while i < n && chars[i].is_ascii_alphanumeric() {
+                i += 1;
+            }
+            let tok = &chars[start..i];
+            let letters = tok.iter().filter(|c| c.is_ascii_alphabetic()).count();
+            let zeros = tok.iter().filter(|&&c| c == '0').count();
+            let non_zero_digits = tok
+                .iter()
+                .filter(|c| c.is_ascii_digit() && **c != '0')
+                .count();
+            // Only rewrite when the token has >= 2 letters, only '0' digits (no 1..9),
+            // and begins with a letter (e.g. SO0O, G00D, G000 -> GOOO).
+            if letters >= 2
+                && zeros >= 1
+                && non_zero_digits == 0
+                && tok[0].is_ascii_alphabetic()
+                && letters + zeros >= 3
+            {
+                let all_upper = tok
+                    .iter()
+                    .filter(|c| c.is_ascii_alphabetic())
+                    .all(|c| c.is_ascii_uppercase());
+                let rep = if all_upper { 'O' } else { 'o' };
+                for &c in tok {
+                    out.push(if c == '0' { rep } else { c });
+                }
+            } else {
+                for &c in tok {
+                    out.push(c);
+                }
+            }
+        } else {
+            out.push(chars[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -161,6 +212,19 @@ mod tests {
         assert_eq!(
             analyze_unicode_script("HELLO WORLD 123!").classify(),
             DetectedScript::Latin
+        );
+    }
+
+    #[test]
+    fn repairs_latin_zero_confusables_without_corrupting_real_numbers() {
+        assert_eq!(
+            repair_latin_digit_confusables("THAT'S SO0O CUTE!"),
+            "THAT'S SOOO CUTE!"
+        );
+        assert_eq!(repair_latin_digit_confusables("VERY G00D"), "VERY GOOD");
+        assert_eq!(
+            repair_latin_digit_confusables("10 DAYS UNTIL 2027 HP 500 Lv.99 v2"),
+            "10 DAYS UNTIL 2027 HP 500 Lv.99 v2"
         );
     }
 }

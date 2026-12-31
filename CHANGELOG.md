@@ -6,6 +6,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added & Fixed — Development & Optimization Task 028 (`v1.0.0-rc.10`, 2026-12-31)
+- **Global Scroll Architecture & Model Center Layout Repair (`apps/desktop/src/styles/global.css`, `editor.css`, `publication.css`)**:
+  - Diagnosed root cause of frozen vertical scroll in Model Center and other pages: `.page-scroll` lacked `min-height: 0` and its flex-column children (`.card` with `overflow: hidden`) defaulted to `flex-shrink: 1`, shrinking tables to viewport height and clipping bottom rows. Fixed with `flex: 1 1 0; min-height: 0`, `.page-scroll > * { flex-shrink: 0 }`, `.table-scroll-x`, and `max-height: calc(100vh - 40px); overflow-y: auto` on `.modal-card`.
+- **One-Click Model Installation & Pre-Translation Check (`apps/desktop/src-tauri/src/{state,commands,lib}.rs`, `ModelsPage.tsx`, `StudioPage.tsx`)**:
+  - Added deterministic `plan_model_install`, sequential background `start_model_install_queue` (with real speed reporting, SHA-256 verification, disk-space reserve checks, and automatic skip of already-verified models), and `cancel_all_model_downloads`.
+  - Added **Gerekli Eksik Modelleri Yükle** and **Tüm Diller İçin Yükle** in Model Center plus pre-translation missing-model modal in Studio and Quick Batch without losing loaded images/settings.
+- **Editor History Multi-Selection & Safe Bulk Deletion (`apps/desktop/src-tauri/src/{state,commands,lib}.rs`, `HistoryPage.tsx`)**:
+  - Added `get_jobs_storage_summary`, `plan_bulk_job_delete`, and `execute_bulk_job_delete` with canonical path + symlink/junction safety, active-job protection, and separation between **İşlem Önbelleğini Temizle** (`clear_cache_only`) and **Seçilenleri Sil** (`delete_workspace`). Never touches original manga images, exports, series memory, or AI models.
+  - Added Ctrl/Shift/Select-Filtered/Select-Failed multi-selection and real reclaimable/freed byte reporting in `HistoryPage`.
+- **Quick Batch Translation (`QuickBatchCard.tsx`, `BatchPage.tsx`, `useBatchStore.ts`, `App.tsx`)**:
+  - Added beginner-friendly drag-and-drop / file / folder / ZIP / CBZ quick workflow (no mandatory series creation, natural sorting, optional auto-export folder, collapsible advanced options) backed by the existing persistent batch queue.
+- **Text Detection, Polarity OCR, FreeText Dialogue & Performance Engineering (`crates/ocr`, `crates/translation`, `crates/cleaner`, `crates/pipeline`)**:
+  - Fixed `OcrLanguage::Auto` misrouting English/Latin pages to `Korean`, preventing Hangul noise and passing true `English` source language to translation.
+  - Fixed tall narrow English/Korean speech bubbles (`h/w > 2.2`, e.g. Page 012 `region-0018`) being sliced vertically; added region-local `normalize_crop_polarity_for_ocr` for white-on-black dark bubbles.
+  - Added `repair_latin_digit_confusables` (`SO0O` -> `SOOO`, `G00D` -> `GOOD`), ignored embedded-letter `0` in `extract_numeric_tokens`, preserved Japanese honorific hyphens (`Kimiya-kun.`), exempted single proper names/honorifics (`Urumin.`, `Kimiya!`, `Kimiya-kun.`) from false `UntranslatedSource`, and skipped credits/URLs/1-char noise before LLM inference.
+  - Added `FreeTextCleaningPolicy::DialogueAndNarration` (pipeline default) to translate multi-word narration/thought/dialogue outside bubbles while preserving SFX and credits; respected `ready_for_downstream_typesetting` so non-blocking `suspicious_ocr` hints no longer discard valid speech-bubble translations.
+  - Widened safe `WhiteSolid` speech-bubble fast path (`SolidFill` vs `LaMaAi`) for flat WebP-compressed bubbles, reducing cleaning latency while strictly protecting dark/gradient/artwork backgrounds.
+  - Bumped `OCR_LINE_EXTRACTION_VERSION` (`v4-polarity-orient-fix`) and `TRANSLATION_CONTEXT_POLICY_VERSION` (`v4-honorific-credits-quality`) for automatic stale-cache invalidation.
+
 ### Fixed — Webtoon Coverage Hotfix Task 027 (`v1.0.0-rc.9`, 2026-12-31)
 - **Repaired Untouched Tight-Leading Shout Bubbles in Long English Webtoons (`crates/ocr/src/lines.rs`)**:
   - Diagnosed exact root cause from RIOT's real `750×14,893` webtoon job (`job-1798667498138-230b5f2d-001`): RT-DETR detected both untouched shout bubbles (`region-0020` `conf=0.956` and `region-0024` `conf=0.931`), but bold italic shout lettering with tight leading and overlapping comma/descender tips bridged the horizontal whitespace gap so `extract_bands_1d` collapsed all lines into 1 band (`"T"` and `"AEVTERNONO!"`), which safely caused Cleaner to preserve them untouched.

@@ -21,8 +21,8 @@ use crate::error::{TranslationError, TranslationResultError};
 use crate::glossary::Glossary;
 use crate::local::LocalLlamaCppBackend;
 use crate::normalization::{
-    extract_continuation_tail, is_punctuation_only_silence, normalize_turkish_output,
-    prepare_source_for_translation,
+    extract_continuation_tail, is_credits_url_or_noise, is_punctuation_only_silence,
+    normalize_turkish_output, prepare_source_for_translation,
 };
 use crate::prompt::{
     PromptModelFamily, TranslationContextSlice, build_editing_prompt, build_single_region_prompt,
@@ -405,6 +405,20 @@ impl TranslationEngine {
                     &prompt_version,
                     self.config.profile,
                     "punctuation-only silence bubble preserved (no translation required)",
+                ));
+                continue;
+            }
+            if region.source_class == "free_text" && is_credits_url_or_noise(&raw_effective) {
+                stats.skipped_regions += 1;
+                units.push(build_skipped_unit(
+                    tr_id,
+                    region,
+                    reg_lang,
+                    self.config.target_language,
+                    &model_summary,
+                    &prompt_version,
+                    self.config.profile,
+                    "credits/URL or isolated noise FreeText preserved (no translation required)",
                 ));
                 continue;
             }

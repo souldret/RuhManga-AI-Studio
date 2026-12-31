@@ -7,7 +7,39 @@ use crate::config::TranslationLanguage;
 
 /// Context & normalization policy version mixed into translation cache keys so
 /// prompt/context upgrades automatically invalidate stale cached translations.
-pub const TRANSLATION_CONTEXT_POLICY_VERSION: &str = "v3-ellipsis-split-continuation";
+pub const TRANSLATION_CONTEXT_POLICY_VERSION: &str = "v4-honorific-credits-quality";
+
+/// Returns `true` when `text` looks like scanlation credits, donation links, URLs,
+/// or single-character stray OCR noise that should be preserved untouched without
+/// wasting LLM inference time.
+#[must_use]
+pub fn is_credits_url_or_noise(text: &str) -> bool {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return true;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if lower.contains("http://")
+        || lower.contains("https://")
+        || lower.contains("ko-fi.com")
+        || lower.contains("paypal.me")
+        || lower.contains("trakteer.id")
+        || lower.contains("patreon.com")
+        || lower.contains("discord.gg")
+        || lower.contains("roliascan.com")
+        || lower.contains(".com/")
+        || lower.contains(".net/")
+        || lower.contains(".org/")
+    {
+        return true;
+    }
+    let alpha_count = trimmed.chars().filter(|c| c.is_alphabetic()).count();
+    let digit_count = trimmed.chars().filter(|c| c.is_ascii_digit()).count();
+    if alpha_count <= 1 && digit_count == 0 && !trimmed.contains('!') && !trimmed.contains('?') {
+        return true;
+    }
+    false
+}
 
 /// Returns `true` when `text` contains ONLY silence/pause punctuation (dots, ellipses,
 /// colons from vertical-dot OCR, dashes, tildes) and zero letters or digits.
@@ -89,7 +121,8 @@ pub fn prepare_source_for_translation(raw: &str, source_lang: TranslationLanguag
     ) {
         lines.concat()
     } else {
-        // English, Korean, or Auto: join visual line breaks cleanly, de-hyphenating soft splits.
+        // English, Korean, or Auto: join visual line breaks cleanly, de-hyphenating soft splits
+        // while preserving explicit hyphens before Japanese honorifics (`Kimiya-\nkun` -> `Kimiya-kun`).
         let mut out = String::with_capacity(unified.len());
         for (idx, line) in lines.iter().enumerate() {
             if idx > 0 {
@@ -97,7 +130,18 @@ pub fn prepare_source_for_translation(raw: &str, source_lang: TranslationLanguag
                     && !out.ends_with("--")
                     && line.chars().next().is_some_and(char::is_alphabetic)
                 {
-                    out.pop();
+                    let lower_line = line
+                        .trim_matches(|c: char| !c.is_alphabetic())
+                        .to_ascii_lowercase();
+                    let is_honorific = matches!(
+                        lower_line.as_str(),
+                        "kun" | "san" | "chan" | "sama" | "senpai" | "sensei" | "dono"
+                    ) || lower_line.starts_with("saa")
+                        || lower_line.starts_with("kuu")
+                        || lower_line.starts_with("chaa");
+                    if !is_honorific {
+                        out.pop();
+                    }
                 } else {
                     out.push(' ');
                 }
@@ -270,23 +314,32 @@ pub fn strip_thinking_blocks(input: &str) -> String {
 /// thousands/decimal conventions for number-preservation checks.
 #[must_use]
 pub fn extract_numeric_tokens(text: &str) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
+    let n = chars.len();
     let mut nums = Vec::new();
-    let mut current = String::new();
-    for ch in text.chars() {
-        if ch.is_ascii_digit() || ((ch == '.' || ch == ',') && !current.is_empty()) {
-            current.push(ch);
-        } else if !current.is_empty() {
+    let mut i = 0usize;
+    while i < n {
+        if chars[i].is_ascii_digit() {
+            let start = i;
+            let mut current = String::new();
+            while i < n
+                && (chars[i].is_ascii_digit()
+                    || ((chars[i] == '.' || chars[i] == ',') && !current.is_empty()))
+            {
+                current.push(chars[i]);
+                i += 1;
+            }
+            let prev_alpha = start > 0 && chars[start - 1].is_ascii_alphabetic();
+            let next_alpha = i < n && chars[i].is_ascii_alphabetic();
+            if prev_alpha && next_alpha {
+                continue;
+            }
             let trimmed = current.trim_end_matches(['.', ',']);
             if !trimmed.is_empty() {
                 nums.push(canonicalize_numeric_token(trimmed));
             }
-            current.clear();
-        }
-    }
-    if !current.is_empty() {
-        let trimmed = current.trim_end_matches(['.', ',']);
-        if !trimmed.is_empty() {
-            nums.push(canonicalize_numeric_token(trimmed));
+        } else {
+            i += 1;
         }
     }
     nums
@@ -475,5 +528,19 @@ mod tests {
             Some("İleri git!".to_owned())
         );
         assert_eq!(extract_continuation_tail("No ellipsis here"), None);
+    }
+
+    #[test]
+    fn preserves_honorific_hyphen_and_filters_credits_and_embedded_ocr_zero() {
+        assert_eq!(
+            prepare_source_for_translation("KIMIYA-\nKUN.", TranslationLanguage::English),
+            "Kimiya-kun."
+        );
+        assert!(is_credits_url_or_noise("Ko-fi.com/tomoshibi"));
+        assert!(is_credits_url_or_noise("Paypal.me/tomoshibiscan"));
+        assert!(is_credits_url_or_noise("T"));
+        assert!(!is_credits_url_or_noise("I WANT TO WEAR A CUTE COSTUME"));
+        assert!(extract_numeric_tokens("THAT'S SO0O CUTE!").is_empty());
+        assert_eq!(extract_numeric_tokens("7 DAYS TO GO"), vec!["7"]);
     }
 }

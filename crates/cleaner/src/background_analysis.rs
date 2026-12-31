@@ -242,6 +242,7 @@ pub fn analyze_region_background(
         screentone_score,
         transparent_ratio,
         sample_count,
+        inside_parent_bubble,
     );
 
     let (recommended_strategy, reason) =
@@ -280,25 +281,40 @@ fn classify_background(
     screentone_score: f32,
     transparent_ratio: f32,
     sample_count: u64,
+    inside_parent_bubble: bool,
 ) -> (BackgroundClass, f32) {
     if transparent_ratio > 0.15 {
         return (BackgroundClass::Transparent, 0.45);
     }
 
-    // 1. Reliable Solid Background (white, off-white, black, gray, or colored bubble / system panel).
+    let r = median_rgb[0];
+    let g = median_rgb[1];
+    let b = median_rgb[2];
+    let max_c = r.max(g).max(b);
+    let min_c = r.min(g).min(b);
+    let chroma = max_c - min_c;
+
+    // 1a. Fast-path flat white speech bubble (tolerates mild WebP/JPEG ringing inside parent bubble
+    // while strictly rejecting dark bubbles, gradients, screentones, and outside-bubble artwork).
+    if inside_parent_bubble
+        && min_c >= 238
+        && chroma <= 14
+        && color_std_dev <= 11.0
+        && edge_density <= 0.08
+        && screentone_score <= 0.05
+        && sample_count >= 32
+    {
+        let unc = (color_std_dev / 16.0).clamp(0.02, 0.35);
+        return (BackgroundClass::WhiteSolid, unc);
+    }
+
+    // 1b. Reliable Solid Background (white, off-white, black, gray, or colored bubble / system panel).
     if color_std_dev <= 6.5
         && luminance_std_dev <= 8.5
         && edge_density <= 0.04
         && mean_gradient_magnitude <= 5.5
         && sample_count >= 32
     {
-        let r = median_rgb[0];
-        let g = median_rgb[1];
-        let b = median_rgb[2];
-        let max_c = r.max(g).max(b);
-        let min_c = r.min(g).min(b);
-        let chroma = max_c - min_c;
-
         let cls = if min_c >= 228 && chroma <= 18 {
             BackgroundClass::WhiteSolid
         } else if max_c <= 36 && chroma <= 18 {

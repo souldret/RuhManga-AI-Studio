@@ -4,6 +4,9 @@ import { open, save } from "@tauri-apps/plugin-dialog";
 import type {
   AppInfo,
   AppPathsInfo,
+  BulkJobDeleteMode,
+  BulkJobDeletePlan,
+  BulkJobDeleteReport,
   CreateJobInput,
   DesktopDiagnosticsBundle,
   DesktopError,
@@ -19,8 +22,10 @@ import type {
   ImportedImageInfo,
   JobFinishedEvent,
   JobListEntry,
+  JobStorageSummary,
   ModelDownloadFinishedEvent,
   ModelDownloadProgressEvent,
+  ModelInstallPlan,
   ModelStorageUsage,
   PerformanceDiagnosticsSnapshot,
   PipelineEvent,
@@ -121,12 +126,31 @@ export const tauriApi = {
   retryJob: (jobId: string, fromStage?: string) =>
     invoke<string>("retry_job", { jobId, fromStage }),
   removeJob: (jobId: string) => invoke<void>("remove_job", { jobId }),
+  getJobsStorageSummary: (jobIds: string[]) =>
+    invoke<JobStorageSummary[]>("get_jobs_storage_summary", { jobIds }),
+  planBulkJobDelete: (jobIds: string[], mode: BulkJobDeleteMode) =>
+    invoke<BulkJobDeletePlan>("plan_bulk_job_delete", { jobIds, mode }),
+  executeBulkJobDelete: (jobIds: string[], mode: BulkJobDeleteMode) =>
+    invoke<BulkJobDeleteReport>("execute_bulk_job_delete", { jobIds, mode }),
 
   listModels: () => invoke<DesktopModelEntry[]>("list_models"),
   downloadModel: (modelId: string, force = false) =>
     invoke<void>("download_model", { modelId, force }),
   cancelModelDownload: (modelId: string) =>
     invoke<void>("cancel_model_download", { modelId }),
+  planModelInstall: (params?: {
+    sourceLanguage?: string;
+    scope?: "current_language" | "all_languages" | "repair";
+    translationModelId?: string;
+  }) =>
+    invoke<ModelInstallPlan>("plan_model_install", {
+      sourceLanguage: params?.sourceLanguage ?? null,
+      scope: params?.scope ?? null,
+      translationModelId: params?.translationModelId ?? null,
+    }),
+  startModelInstallQueue: (modelIds: string[], forceCorrupted = true) =>
+    invoke<string[]>("start_model_install_queue", { modelIds, forceCorrupted }),
+  cancelAllModelDownloads: () => invoke<number>("cancel_all_model_downloads"),
   verifyModel: (modelId: string) => invoke<unknown>("verify_model", { modelId }),
   removeModel: (modelId: string) => invoke<void>("remove_model", { modelId }),
   getModelStorageUsage: () => invoke<ModelStorageUsage>("get_model_storage_usage"),

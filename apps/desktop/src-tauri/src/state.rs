@@ -328,6 +328,95 @@ pub struct ModelDownloadProgressEvent {
     pub downloaded_bytes: u64,
     pub total_bytes: u64,
     pub percent: f64,
+    #[serde(default)]
+    pub speed_bytes_per_sec: Option<f64>,
+}
+
+/// One model entry in an installation plan.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModelInstallPlanItem {
+    pub model_id: String,
+    pub display_name: String,
+    pub category: String,
+    pub status: String, // "ready" | "missing" | "corrupted" | "downloading" | "optional"
+    pub required: bool,
+    pub download_bytes: u64,
+    pub installed_bytes: u64,
+    pub will_download: bool,
+    pub force_redownload: bool,
+    pub reason: String,
+}
+
+/// Deterministic plan computed before one-click model installation or translation start.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModelInstallPlan {
+    pub scope: String,
+    pub source_language: String,
+    pub translation_model_id: String,
+    pub items: Vec<ModelInstallPlanItem>,
+    pub missing_count: usize,
+    pub corrupted_count: usize,
+    pub ready_count: usize,
+    pub total_download_bytes: u64,
+    pub estimated_temp_bytes: u64,
+    pub available_disk_bytes: Option<u64>,
+    pub has_sufficient_disk_space: bool,
+    pub all_required_ready: bool,
+}
+
+/// Deletion mode for safe bulk history management.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BulkJobDeleteMode {
+    /// Removes regenerable artifacts/checkpoints while keeping final output and editor docs.
+    ClearCacheOnly,
+    /// Removes the job workspace directory (NEVER touches original source images or exports).
+    DeleteWorkspace,
+}
+
+/// Storage & safety metadata for one job entry.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct JobStorageSummary {
+    pub job_id: String,
+    pub workspace_bytes: u64,
+    pub cache_bytes: u64,
+    pub has_editor_document: bool,
+    pub is_active: bool,
+}
+
+/// Preview plan returned before executing a bulk job delete.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BulkJobDeletePlan {
+    pub mode: BulkJobDeleteMode,
+    pub requested_count: usize,
+    pub eligible_count: usize,
+    pub skipped_active_count: usize,
+    pub estimated_reclaimable_bytes: u64,
+    pub affected_editor_docs_count: usize,
+    pub items: Vec<JobStorageSummary>,
+}
+
+/// Per-job outcome of a bulk delete operation.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BulkJobDeleteItemResult {
+    pub job_id: String,
+    pub deleted: bool,
+    pub skipped_reason: Option<String>,
+    pub error: Option<String>,
+    pub freed_bytes: u64,
+}
+
+/// Full report of a bulk delete execution.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BulkJobDeleteReport {
+    pub mode: BulkJobDeleteMode,
+    pub requested_count: usize,
+    pub deleted_count: usize,
+    pub skipped_count: usize,
+    pub failed_count: usize,
+    pub estimated_reclaimable_bytes: u64,
+    pub actual_freed_bytes: u64,
+    pub items: Vec<BulkJobDeleteItemResult>,
 }
 
 /// Event emitted to frontend when a model download completes, cancels, or fails.
@@ -1091,6 +1180,267 @@ impl DesktopAppState {
             .map_err(|e| DesktopError::from_pipeline(&e))
     }
 
+    /// Computes per-job workspace and regenerable cache sizes safely without reading full-res images.
+    pub fn get_jobs_storage_summary(
+        &self,
+        job_ids: &[String],
+    ) -> DesktopResult<Vec<JobStorageSummary>> {
+        let active_id = self.active_job_id();
+        let jobs_root = self
+            .paths
+            .jobs_dir
+            .canonicalize()
+            .unwrap_or_else(|_| self.paths.jobs_dir.clone());
+        let mut out = Vec::with_capacity(job_ids.len());
+        for raw_id in job_ids {
+            let Ok(job_id) = JobId::parse(raw_id) else {
+                continue;
+            };
+            let job_dir = self.paths.jobs_dir.join(job_id.as_str());
+            if !job_dir.exists() {
+                continue;
+            }
+            // Reject symlinks/junctions to prevent escaping jobs_dir.
+            if fs::symlink_metadata(&job_dir)
+                .map(|m| m.file_type().is_symlink())
+                .unwrap_or(true)
+            {
+                continue;
+            }
+            if let Ok(canon) = job_dir.canonicalize()
+                && !canon.starts_with(&jobs_root)
+            {
+                continue;
+            }
+            let workspace_bytes = dir_size_no_symlink(&job_dir);
+            let cache_bytes = dir_size_no_symlink(&job_dir.join("artifacts"))
+                + dir_size_no_symlink(&job_dir.join("checkpoints"));
+            let has_editor_document = job_dir.join("editor").join("document.json").is_file();
+            let is_active = active_id.as_deref() == Some(job_id.as_str());
+            out.push(JobStorageSummary {
+                job_id: job_id.as_str().to_owned(),
+                workspace_bytes,
+                cache_bytes,
+                has_editor_document,
+                is_active,
+            });
+        }
+        Ok(out)
+    }
+
+    /// Plans a safe bulk delete or cache cleanup for selected job IDs.
+    pub fn plan_bulk_job_delete(
+        &self,
+        job_ids: &[String],
+        mode: BulkJobDeleteMode,
+    ) -> DesktopResult<BulkJobDeletePlan> {
+        let summaries = self.get_jobs_storage_summary(job_ids)?;
+        let mut eligible_count = 0usize;
+        let mut skipped_active_count = 0usize;
+        let mut estimated_reclaimable_bytes = 0u64;
+        let mut affected_editor_docs_count = 0usize;
+
+        for s in &summaries {
+            if s.is_active {
+                skipped_active_count += 1;
+                continue;
+            }
+            eligible_count += 1;
+            match mode {
+                BulkJobDeleteMode::ClearCacheOnly => {
+                    estimated_reclaimable_bytes =
+                        estimated_reclaimable_bytes.saturating_add(s.cache_bytes);
+                }
+                BulkJobDeleteMode::DeleteWorkspace => {
+                    estimated_reclaimable_bytes =
+                        estimated_reclaimable_bytes.saturating_add(s.workspace_bytes);
+                    if s.has_editor_document {
+                        affected_editor_docs_count += 1;
+                    }
+                }
+            }
+        }
+
+        Ok(BulkJobDeletePlan {
+            mode,
+            requested_count: job_ids.len(),
+            eligible_count,
+            skipped_active_count,
+            estimated_reclaimable_bytes,
+            affected_editor_docs_count,
+            items: summaries,
+        })
+    }
+
+    /// Executes a validated bulk job delete or cache cleanup.
+    /// NEVER deletes original source images, user exports, series memory, or AI models.
+    pub fn execute_bulk_job_delete(
+        &self,
+        job_ids: &[String],
+        mode: BulkJobDeleteMode,
+    ) -> DesktopResult<BulkJobDeleteReport> {
+        let plan = self.plan_bulk_job_delete(job_ids, mode)?;
+        let jobs_root = self
+            .paths
+            .jobs_dir
+            .canonicalize()
+            .unwrap_or_else(|_| self.paths.jobs_dir.clone());
+        let active_id = self.active_job_id();
+
+        let mut deleted_count = 0usize;
+        let mut skipped_count = 0usize;
+        let mut failed_count = 0usize;
+        let mut actual_freed_bytes = 0u64;
+        let mut results = Vec::with_capacity(job_ids.len());
+
+        for raw_id in job_ids {
+            let Ok(job_id) = JobId::parse(raw_id) else {
+                skipped_count += 1;
+                results.push(BulkJobDeleteItemResult {
+                    job_id: raw_id.clone(),
+                    deleted: false,
+                    skipped_reason: Some("Geçersiz işlem kimliği.".to_owned()),
+                    error: None,
+                    freed_bytes: 0,
+                });
+                continue;
+            };
+
+            if active_id.as_deref() == Some(job_id.as_str()) {
+                skipped_count += 1;
+                results.push(BulkJobDeleteItemResult {
+                    job_id: job_id.as_str().to_owned(),
+                    deleted: false,
+                    skipped_reason: Some("Aktif çalışan işlem silinemez.".to_owned()),
+                    error: None,
+                    freed_bytes: 0,
+                });
+                continue;
+            }
+
+            let job_dir = self.paths.jobs_dir.join(job_id.as_str());
+            if !job_dir.exists() {
+                skipped_count += 1;
+                results.push(BulkJobDeleteItemResult {
+                    job_id: job_id.as_str().to_owned(),
+                    deleted: false,
+                    skipped_reason: Some("İşlem klasörü zaten kaldırılmış.".to_owned()),
+                    error: None,
+                    freed_bytes: 0,
+                });
+                continue;
+            }
+
+            if fs::symlink_metadata(&job_dir)
+                .map(|m| m.file_type().is_symlink())
+                .unwrap_or(true)
+            {
+                skipped_count += 1;
+                results.push(BulkJobDeleteItemResult {
+                    job_id: job_id.as_str().to_owned(),
+                    deleted: false,
+                    skipped_reason: Some(
+                        "Symlink/junction güvenlik koruması nedeniyle atlandı.".to_owned(),
+                    ),
+                    error: None,
+                    freed_bytes: 0,
+                });
+                continue;
+            }
+
+            let canon_ok = job_dir
+                .canonicalize()
+                .map(|c| c.starts_with(&jobs_root))
+                .unwrap_or(false);
+            if !canon_ok {
+                skipped_count += 1;
+                results.push(BulkJobDeleteItemResult {
+                    job_id: job_id.as_str().to_owned(),
+                    deleted: false,
+                    skipped_reason: Some("Kanonik yol doğrulaması başarısız.".to_owned()),
+                    error: None,
+                    freed_bytes: 0,
+                });
+                continue;
+            }
+
+            let before_bytes = dir_size_no_symlink(&job_dir);
+            let op_res: Result<(), String> = match mode {
+                BulkJobDeleteMode::ClearCacheOnly => {
+                    let mut err_msg: Option<String> = None;
+                    for sub in ["artifacts", "checkpoints"] {
+                        let target = job_dir.join(sub);
+                        if target.exists() {
+                            let is_sym = fs::symlink_metadata(&target)
+                                .map(|m| m.file_type().is_symlink())
+                                .unwrap_or(true);
+                            if !is_sym && let Err(e) = fs::remove_dir_all(&target) {
+                                err_msg = Some(e.to_string());
+                            }
+                        }
+                    }
+                    match err_msg {
+                        Some(e) => Err(e),
+                        None => Ok(()),
+                    }
+                }
+                BulkJobDeleteMode::DeleteWorkspace => {
+                    let ctrl = self.controller.lock().map_err(|_| {
+                        DesktopError::internal(
+                            "Denetleyici kilidi alınamadı.",
+                            "controller mutex poisoned",
+                        )
+                    })?;
+                    ctrl.engine()
+                        .remove_job_artifacts(&job_id)
+                        .map_err(|e| e.to_string())
+                }
+            };
+
+            let after_bytes = if job_dir.exists() {
+                dir_size_no_symlink(&job_dir)
+            } else {
+                0
+            };
+            let freed = before_bytes.saturating_sub(after_bytes);
+            actual_freed_bytes = actual_freed_bytes.saturating_add(freed);
+
+            match op_res {
+                Ok(()) => {
+                    deleted_count += 1;
+                    results.push(BulkJobDeleteItemResult {
+                        job_id: job_id.as_str().to_owned(),
+                        deleted: true,
+                        skipped_reason: None,
+                        error: None,
+                        freed_bytes: freed,
+                    });
+                }
+                Err(e) => {
+                    failed_count += 1;
+                    results.push(BulkJobDeleteItemResult {
+                        job_id: job_id.as_str().to_owned(),
+                        deleted: false,
+                        skipped_reason: None,
+                        error: Some(e),
+                        freed_bytes: freed,
+                    });
+                }
+            }
+        }
+
+        Ok(BulkJobDeleteReport {
+            mode,
+            requested_count: job_ids.len(),
+            deleted_count,
+            skipped_count,
+            failed_count,
+            estimated_reclaimable_bytes: plan.estimated_reclaimable_bytes,
+            actual_freed_bytes,
+            items: results,
+        })
+    }
+
     // -----------------------------------------------------------------------
     // Models Management (Real ModelRegistry + ModelStorage + SHA-256)
     // -----------------------------------------------------------------------
@@ -1242,6 +1592,7 @@ impl DesktopAppState {
                             downloaded_bytes: prog.downloaded_bytes,
                             total_bytes: prog.total_bytes,
                             percent: pct,
+                            speed_bytes_per_sec: None,
                         });
                     }
                 },
@@ -1295,6 +1646,414 @@ impl DesktopAppState {
             format!("no active download for `{model_id}`"),
         )
         .with_model_id(model_id))
+    }
+
+    /// Cancels all active model downloads and queued installations.
+    pub fn cancel_all_model_downloads(&self) -> DesktopResult<usize> {
+        let map = self.active_downloads.lock().map_err(|_| {
+            DesktopError::internal(
+                "İndirme kilidi alınamadı.",
+                "active_downloads mutex poisoned",
+            )
+        })?;
+        let count = map.len();
+        for flag in map.values() {
+            flag.store(true, Ordering::SeqCst);
+        }
+        Ok(count)
+    }
+
+    /// Computes a deterministic one-click installation plan for required models.
+    /// Already verified models are skipped (`will_download = false`).
+    pub fn plan_model_install(
+        &self,
+        source_language: Option<&str>,
+        scope: Option<&str>,
+        translation_model_id: Option<&str>,
+    ) -> DesktopResult<ModelInstallPlan> {
+        let settings = self.get_settings()?;
+        let effective_lang = source_language
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| settings.source_language.as_str())
+            .to_ascii_lowercase();
+        let effective_scope = scope
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or("current_language")
+            .to_ascii_lowercase();
+        let tr_model_id = translation_model_id
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(|| settings.translation_model_id.clone());
+
+        let mut required_ids: Vec<(String, &'static str, &'static str)> = vec![
+            (
+                ruhmanga_models::DEFAULT_DETECTOR_MODEL_ID.to_owned(),
+                "Metin Algılama",
+                "Konuşma balonları ve serbest metin tespiti için zorunlu",
+            ),
+            (
+                ruhmanga_models::DEFAULT_SEGMENTATION_MODEL_ID.to_owned(),
+                "Metin Segmentasyonu",
+                "Piksel hassasiyetinde maske üretimi için zorunlu",
+            ),
+            (
+                ruhmanga_models::DEFAULT_INPAINTING_MODEL_ID.to_owned(),
+                "Görsel Temizleme (LaMa)",
+                "Çizim koruyarak metin temizleme için zorunlu",
+            ),
+            (
+                tr_model_id.clone(),
+                "Yerel Çeviri (LLM)",
+                "Bağlamsal Türkçe çeviri için zorunlu",
+            ),
+        ];
+
+        let mut add_ocr = |id: &str, cat: &'static str, reason: &'static str| {
+            if !required_ids.iter().any(|(existing, _, _)| existing == id) {
+                required_ids.push((id.to_owned(), cat, reason));
+            }
+        };
+
+        if effective_scope == "all_languages" || effective_lang == "auto" {
+            add_ocr(
+                ruhmanga_models::DEFAULT_ENGLISH_OCR_MODEL_ID,
+                "İngilizce OCR",
+                "İngilizce manga ve webtoon metin okuması için",
+            );
+            add_ocr(
+                ruhmanga_models::DEFAULT_JAPANESE_OCR_MODEL_ID,
+                "Japonca OCR",
+                "Japonca dikey/yatay manga metin okuması için",
+            );
+            add_ocr(
+                ruhmanga_models::DEFAULT_KOREAN_OCR_MODEL_ID,
+                "Korece OCR",
+                "Korece manhwa metin okuması için",
+            );
+            add_ocr(
+                ruhmanga_models::DEFAULT_CHINESE_OCR_MODEL_ID,
+                "Çince OCR",
+                "Basitleştirilmiş ve Geleneksel Çince manhua metin okuması için",
+            );
+        } else {
+            match effective_lang.as_str() {
+                "english" | "en" => add_ocr(
+                    ruhmanga_models::DEFAULT_ENGLISH_OCR_MODEL_ID,
+                    "İngilizce OCR",
+                    "Seçili kaynak dil (İngilizce) için zorunlu",
+                ),
+                "japanese" | "ja" => add_ocr(
+                    ruhmanga_models::DEFAULT_JAPANESE_OCR_MODEL_ID,
+                    "Japonca OCR",
+                    "Seçili kaynak dil (Japonca) için zorunlu",
+                ),
+                "korean" | "ko" => add_ocr(
+                    ruhmanga_models::DEFAULT_KOREAN_OCR_MODEL_ID,
+                    "Korece OCR",
+                    "Seçili kaynak dil (Korece) için zorunlu",
+                ),
+                "chinese" | "chinese_simplified" | "chinese_traditional" | "zh" => add_ocr(
+                    ruhmanga_models::DEFAULT_CHINESE_OCR_MODEL_ID,
+                    "Çince OCR",
+                    "Seçili kaynak dil (Çince) için zorunlu",
+                ),
+                _ => add_ocr(
+                    ruhmanga_models::DEFAULT_ENGLISH_OCR_MODEL_ID,
+                    "İngilizce OCR",
+                    "Varsayılan Latin OCR modeli",
+                ),
+            }
+        }
+
+        let downloading_ids: Vec<String> = self
+            .active_downloads
+            .lock()
+            .map(|m| m.keys().cloned().collect())
+            .unwrap_or_default();
+
+        let mut items = Vec::with_capacity(required_ids.len());
+        let mut missing_count = 0usize;
+        let mut corrupted_count = 0usize;
+        let mut ready_count = 0usize;
+        let mut total_download_bytes = 0u64;
+        let mut max_single_download_bytes = 0u64;
+
+        for (model_id, category, reason) in required_ids {
+            let Ok(manifest) = self.registry.get(&model_id) else {
+                continue;
+            };
+            let expected = manifest.total_expected_bytes().unwrap_or(0);
+            let installed = installed_model_bytes(&self.storage, manifest);
+            let is_downloading = downloading_ids.iter().any(|d| d == &model_id);
+            let status_enum = self.storage.inspect_status(manifest);
+            let (status_str, will_download, force_redownload, dl_bytes) = if is_downloading {
+                ("downloading", false, false, 0)
+            } else {
+                match status_enum {
+                    ModelStatus::Verified => {
+                        ready_count += 1;
+                        ("ready", false, false, 0)
+                    }
+                    ModelStatus::Corrupted => {
+                        corrupted_count += 1;
+                        ("corrupted", true, true, expected)
+                    }
+                    ModelStatus::Downloading => ("downloading", false, false, 0),
+                    ModelStatus::NotInstalled
+                    | ModelStatus::Installed
+                    | ModelStatus::VerificationRequired
+                    | ModelStatus::Incompatible
+                    | ModelStatus::Unavailable => {
+                        missing_count += 1;
+                        ("missing", true, false, expected)
+                    }
+                }
+            };
+            if will_download {
+                total_download_bytes = total_download_bytes.saturating_add(dl_bytes);
+                max_single_download_bytes = max_single_download_bytes.max(dl_bytes);
+            }
+            items.push(ModelInstallPlanItem {
+                model_id,
+                display_name: manifest.display_name.clone(),
+                category: category.to_owned(),
+                status: status_str.to_owned(),
+                required: true,
+                download_bytes: dl_bytes,
+                installed_bytes: installed,
+                will_download,
+                force_redownload,
+                reason: reason.to_owned(),
+            });
+        }
+
+        let estimated_temp_bytes = max_single_download_bytes;
+        let available_disk_bytes = available_disk_space_for_path(self.storage.root_dir());
+        let safety_reserve: u64 = 512 * 1024 * 1024;
+        let has_sufficient_disk_space = match available_disk_bytes {
+            Some(free) => {
+                total_download_bytes == 0
+                    || free
+                        >= total_download_bytes
+                            .saturating_add(estimated_temp_bytes)
+                            .saturating_add(safety_reserve)
+            }
+            None => true,
+        };
+        let all_required_ready = missing_count == 0 && corrupted_count == 0;
+
+        Ok(ModelInstallPlan {
+            scope: effective_scope,
+            source_language: effective_lang,
+            translation_model_id: tr_model_id,
+            items,
+            missing_count,
+            corrupted_count,
+            ready_count,
+            total_download_bytes,
+            estimated_temp_bytes,
+            available_disk_bytes,
+            has_sufficient_disk_space,
+            all_required_ready,
+        })
+    }
+
+    /// Starts a sequential background installation queue for the requested model IDs.
+    /// Already verified healthy models are skipped automatically.
+    pub fn start_model_install_queue<P, F>(
+        self: &Arc<Self>,
+        model_ids: Vec<String>,
+        force_corrupted: bool,
+        on_progress: P,
+        on_finished: F,
+    ) -> DesktopResult<Vec<String>>
+    where
+        P: Fn(ModelDownloadProgressEvent) + Send + Sync + 'static,
+        F: Fn(ModelDownloadFinishedEvent) + Send + Sync + 'static,
+    {
+        let settings = self.get_settings()?;
+        if settings.offline_mode_strict {
+            return Err(DesktopError::new(
+                "offline_mode_enabled",
+                "Sıkı çevrimdışı mod açıkken modeller indirilemez.",
+                Some("settings.offline_mode_strict == true".to_owned()),
+                true,
+                Some("Ayarlar ekranından çevrimdışı modu kapatıp tekrar deneyin.".to_owned()),
+            ));
+        }
+
+        let mut queue: Vec<(ModelManifest, bool)> = Vec::new();
+        let mut total_needed_bytes = 0u64;
+        let mut max_single_bytes = 0u64;
+
+        for raw_id in model_ids {
+            let manifest = self
+                .registry
+                .get(&raw_id)
+                .map_err(|e| DesktopError::from_model(&e, Some(&raw_id)))?
+                .clone();
+            let status = self.storage.inspect_status(&manifest);
+            if status == ModelStatus::Verified {
+                continue;
+            }
+            let force = force_corrupted && status == ModelStatus::Corrupted;
+            let sz = manifest.total_expected_bytes().unwrap_or(0);
+            total_needed_bytes = total_needed_bytes.saturating_add(sz);
+            max_single_bytes = max_single_bytes.max(sz);
+            if !queue.iter().any(|(m, _)| m.model_id == manifest.model_id) {
+                queue.push((manifest, force));
+            }
+        }
+
+        if queue.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        if let Some(free) = available_disk_space_for_path(self.storage.root_dir()) {
+            let required_free = total_needed_bytes
+                .saturating_add(max_single_bytes)
+                .saturating_add(512 * 1024 * 1024);
+            if free < required_free {
+                return Err(DesktopError::new(
+                    "insufficient_disk_space",
+                    "Seçilen modelleri indirmek ve doğrulamak için yeterli disk alanı yok.",
+                    Some(format!("free={free}, required={required_free}")),
+                    true,
+                    Some(
+                        "Depolama Yönetimi ekranından eski önbellekleri temizleyip tekrar deneyin."
+                            .to_owned(),
+                    ),
+                ));
+            }
+        }
+
+        let cancel_flag = Arc::new(AtomicBool::new(false));
+        let queued_ids: Vec<String> = queue.iter().map(|(m, _)| m.model_id.clone()).collect();
+        {
+            let mut map = self.active_downloads.lock().map_err(|_| {
+                DesktopError::internal(
+                    "İndirme kilidi alınamadı.",
+                    "active_downloads mutex poisoned",
+                )
+            })?;
+            for id in &queued_ids {
+                if map.contains_key(id) {
+                    return Err(DesktopError::conflict(
+                        "Bu modellerden biri şu anda zaten indiriliyor.",
+                        format!("download already active for `{id}`"),
+                    )
+                    .with_model_id(id));
+                }
+            }
+            for id in &queued_ids {
+                map.insert(id.clone(), Arc::clone(&cancel_flag));
+            }
+        }
+
+        let state_arc = Arc::clone(self);
+        let storage = self.storage.clone();
+        std::thread::spawn(move || {
+            for (manifest, force) in queue {
+                let mid = manifest.model_id.clone();
+                if cancel_flag.load(Ordering::SeqCst) {
+                    if let Ok(mut map) = state_arc.active_downloads.lock() {
+                        map.remove(&mid);
+                    }
+                    on_finished(ModelDownloadFinishedEvent {
+                        model_id: mid,
+                        success: false,
+                        cancelled: true,
+                        already_verified: false,
+                        total_bytes: 0,
+                        error: None,
+                    });
+                    continue;
+                }
+
+                let opts = DownloadOptions {
+                    force,
+                    https_only: true,
+                    cancel_flag: Some(Arc::clone(&cancel_flag)),
+                    ..DownloadOptions::default()
+                };
+                let started = Instant::now();
+                let last_emit = Mutex::new(Instant::now() - Duration::from_secs(1));
+                let res = download_model(
+                    &manifest,
+                    &storage,
+                    &opts,
+                    |filename, prog: DownloadProgress| {
+                        let should_emit = if let Ok(mut t) = last_emit.lock() {
+                            if t.elapsed() >= Duration::from_millis(120)
+                                || prog.downloaded_bytes >= prog.total_bytes
+                            {
+                                *t = Instant::now();
+                                true
+                            } else {
+                                false
+                            }
+                        } else {
+                            true
+                        };
+                        if should_emit {
+                            let pct = if prog.total_bytes > 0 {
+                                (prog.downloaded_bytes as f64 / prog.total_bytes as f64 * 100.0)
+                                    .clamp(0.0, 100.0)
+                            } else {
+                                0.0
+                            };
+                            let elapsed = started.elapsed().as_secs_f64();
+                            let speed = if elapsed > 0.25 && prog.downloaded_bytes > 0 {
+                                Some(prog.downloaded_bytes as f64 / elapsed)
+                            } else {
+                                None
+                            };
+                            on_progress(ModelDownloadProgressEvent {
+                                model_id: mid.clone(),
+                                filename: filename.to_owned(),
+                                downloaded_bytes: prog.downloaded_bytes,
+                                total_bytes: prog.total_bytes,
+                                percent: pct,
+                                speed_bytes_per_sec: speed,
+                            });
+                        }
+                    },
+                );
+
+                if let Ok(mut map) = state_arc.active_downloads.lock() {
+                    map.remove(&mid);
+                }
+
+                let finished = match res {
+                    Ok(rep) => ModelDownloadFinishedEvent {
+                        model_id: mid,
+                        success: true,
+                        cancelled: false,
+                        already_verified: rep.already_verified,
+                        total_bytes: rep.total_bytes,
+                        error: None,
+                    },
+                    Err(err) => {
+                        let cancelled =
+                            matches!(err, ruhmanga_models::ModelError::DownloadCancelled { .. });
+                        ModelDownloadFinishedEvent {
+                            model_id: mid.clone(),
+                            success: false,
+                            cancelled,
+                            already_verified: false,
+                            total_bytes: 0,
+                            error: Some(DesktopError::from_model(&err, Some(&mid))),
+                        }
+                    }
+                };
+                on_finished(finished);
+            }
+        });
+
+        Ok(queued_ids)
     }
 
     /// Safely removes an installed model ONLY if no active job or download is using it!
@@ -2304,6 +3063,26 @@ fn infer_format_from_ext(path: &Path) -> DesktopOutputFormat {
         Some("jpg" | "jpeg") => DesktopOutputFormat::Jpeg,
         _ => DesktopOutputFormat::Png,
     }
+}
+
+/// Recursively computes total regular-file bytes under `dir` (skips symlinks/junctions).
+fn dir_size_no_symlink(dir: &Path) -> u64 {
+    directory_size_bytes(dir)
+}
+
+/// Computes total installed bytes on disk for a registered model manifest.
+fn installed_model_bytes(storage: &ModelStorage, manifest: &ModelManifest) -> u64 {
+    manifest
+        .files
+        .iter()
+        .filter_map(|f| {
+            storage
+                .resolve_file_path(&manifest.model_id, &f.filename)
+                .ok()
+        })
+        .filter_map(|p| fs::metadata(p).ok())
+        .map(|m| m.len())
+        .sum()
 }
 
 /// Recursively computes total regular-file bytes under `dir` (skips symlinks/junctions).

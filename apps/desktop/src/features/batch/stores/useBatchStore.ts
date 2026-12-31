@@ -74,7 +74,27 @@ interface BatchStoreState {
   editorNavigation: ChapterEditorNavigation | null;
   editorActiveTaskId: string | null;
 
+  // Task 028 Quick Batch Translation state
+  quickPendingPaths: string[];
+  quickAutoExportDir: string | null;
+  quickAutoExportByBatch: Record<string, string>;
+  quickStarting: boolean;
+
   // Actions
+  setQuickPendingPaths: (paths: string[]) => void;
+  addQuickPendingPaths: (paths: string[]) => void;
+  removeQuickPendingPath: (path: string) => void;
+  clearQuickPendingPaths: () => void;
+  setQuickAutoExportDir: (dir: string | null) => void;
+  startQuickBatch: (opts: {
+    inputPaths: string[];
+    sourceLanguage: BatchConfig["source_language"];
+    preset: BatchConfig["preset"];
+    computeDevice: BatchConfig["compute_device"];
+    seriesId: string | null;
+    failurePolicy: BatchConfig["failure_policy"];
+    autoExportDir: string | null;
+  }) => Promise<void>;
   setActiveTab: (tab: BatchViewTab) => void;
   setSeriesFilterId: (seriesId: string | null) => void;
   openWizard: (seriesId?: string | null) => void;
@@ -163,6 +183,87 @@ export const useBatchStore = create<BatchStoreState>((set, get) => ({
 
   editorNavigation: null,
   editorActiveTaskId: null,
+
+  quickPendingPaths: [],
+  quickAutoExportDir: null,
+  quickAutoExportByBatch: {},
+  quickStarting: false,
+
+  setQuickPendingPaths: (paths) => set({ quickPendingPaths: Array.from(new Set(paths)) }),
+  addQuickPendingPaths: (paths) =>
+    set((s) => ({ quickPendingPaths: Array.from(new Set([...s.quickPendingPaths, ...paths])) })),
+  removeQuickPendingPath: (path) =>
+    set((s) => ({ quickPendingPaths: s.quickPendingPaths.filter((p) => p !== path) })),
+  clearQuickPendingPaths: () => set({ quickPendingPaths: [] }),
+  setQuickAutoExportDir: (dir) => set({ quickAutoExportDir: dir }),
+
+  startQuickBatch: async (opts) => {
+    set({ quickStarting: true });
+    try {
+      const plan = await batchApi.scanImportSources({
+        input_paths: opts.inputPaths,
+        recursive: true,
+        series_id: opts.seriesId,
+        page_order: "natural",
+      });
+      if (plan.ready_candidates === 0) {
+        useDesktopStore
+          .getState()
+          .pushToast("warn", "Geçerli Görsel Bulunamadı", "Seçilen kaynaklarda desteklenen görsel bulunamadı.");
+        return;
+      }
+      let rev = plan.revision;
+      if (plan.ambiguous_chapter_count > 0) {
+        for (const ch of plan.chapters) {
+          if (ch.grouping_ambiguous) {
+            const updated = await batchApi.updateImportOrder(plan.plan_id, rev, {
+              operation: "set_ambiguous_acknowledged",
+              chapter_key: ch.chapter_key,
+              acknowledged: true,
+            });
+            rev = updated.revision;
+          }
+        }
+      }
+      const settings = useDesktopStore.getState().settings;
+      const cfg: BatchConfig = {
+        ...defaultBatchConfig(),
+        source_language: opts.sourceLanguage,
+        preset: opts.preset,
+        compute_device: opts.computeDevice,
+        failure_policy: opts.failurePolicy,
+        translation_model_id: settings?.translation_model_id ?? null,
+        context: {
+          ...defaultBatchConfig().context,
+          use_series_memory: Boolean(opts.seriesId),
+        },
+      };
+      const committed = await batchApi.commitImportPlan({
+        plan_id: plan.plan_id,
+        expected_revision: rev,
+        batch_name: null,
+        config: cfg,
+      });
+      if (opts.autoExportDir) {
+        set((s) => ({
+          quickAutoExportByBatch: {
+            ...s.quickAutoExportByBatch,
+            [committed.batch_id]: opts.autoExportDir as string,
+          },
+        }));
+      }
+      set({ quickPendingPaths: [] });
+      await get().refreshBatches();
+      await get().selectBatch(committed.batch_id);
+      await get().startBatch(committed.batch_id);
+    } catch (err) {
+      useDesktopStore
+        .getState()
+        .pushToast("err", "Hızlı Toplu Çeviri Başlatılamadı", normalizeError(err).message);
+    } finally {
+      set({ quickStarting: false });
+    }
+  },
 
   setActiveTab: (tab) => set({ activeTab: tab }),
   setSeriesFilterId: (seriesId) => set({ seriesFilterId: seriesId }),
@@ -704,17 +805,56 @@ export const useBatchStore = create<BatchStoreState>((set, get) => ({
   },
 
   handleBatchFinished: (evt) => {
-    set((s) => ({
-      runningBatchId: s.runningBatchId === evt.batch_id ? null : s.runningBatchId,
-      selectedBatch:
-        s.selectedBatchId === evt.batch_id && evt.detail ? evt.detail : s.selectedBatch,
-    }));
+    const autoDir = get().quickAutoExportByBatch[evt.batch_id];
+    set((s) => {
+      const nextMap = { ...s.quickAutoExportByBatch };
+      delete nextMap[evt.batch_id];
+      return {
+        runningBatchId: s.runningBatchId === evt.batch_id ? null : s.runningBatchId,
+        selectedBatch:
+          s.selectedBatchId === evt.batch_id && evt.detail ? evt.detail : s.selectedBatch,
+        quickAutoExportByBatch: nextMap,
+      };
+    });
     if (evt.error) {
       useDesktopStore.getState().pushToast("err", "Toplu işlem hata ile sonlandı", evt.error.message);
     } else {
       useDesktopStore
         .getState()
         .pushToast("ok", "Toplu işlem tamamlandı", `Durum: ${evt.status}`);
+      if (
+        autoDir &&
+        (evt.status === "completed" ||
+          evt.status === "completed_with_review" ||
+          evt.status === "partially_completed")
+      ) {
+        void batchApi
+          .exportBatch({
+            batch_id: evt.batch_id,
+            batch_chapter_ids: null,
+            output_dir: autoDir,
+            format: "folder",
+            compression: "deflate",
+            policy: "only_eligible",
+            filename_policy: "original_filename",
+            overwrite_existing: false,
+          })
+          .then((outcome) => {
+            const exportedTotal = outcome.results.reduce((s, r) => s + r.exported_pages, 0);
+            useDesktopStore
+              .getState()
+              .pushToast(
+                "ok",
+                "Sonuçlar Otomatik Kaydedildi",
+                `${exportedTotal} sayfa ${autoDir} klasörüne kaydedildi.`
+              );
+          })
+          .catch((err) => {
+            useDesktopStore
+              .getState()
+              .pushToast("warn", "Otomatik Dışa Aktarma Başarısız", normalizeError(err).message);
+          });
+      }
     }
     void get().refreshBatches();
   },

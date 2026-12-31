@@ -18,11 +18,12 @@ import { ImageComparisonViewport } from "../components/ImageComparisonViewport";
 import { useEditorStore } from "../features/editor/stores/useEditorStore";
 import { memoryApi } from "../features/memory/services/memoryApi";
 import { useMemoryStore } from "../features/memory/stores/useMemoryStore";
-import { tauriApi } from "../services/tauriApi";
+import { isTauriRuntime, normalizeError, tauriApi } from "../services/tauriApi";
 import { useDesktopStore } from "../stores/useDesktopStore";
 import type {
   ComputeDevice,
   DesktopOutputFormat,
+  ModelInstallPlan,
   OcrLanguage,
   PipelinePreset,
   TranslationProfile,
@@ -30,6 +31,7 @@ import type {
 import type { ChapterRecord } from "../types/memory";
 import {
   fileBasename,
+  formatBytes,
   formatDurationMs,
   jobStatusBadgeClass,
   jobStatusLabel,
@@ -51,6 +53,8 @@ const ORDERED_STAGES = [
 export function StudioPage({ isDragActive }: { isDragActive: boolean }) {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [studioChapters, setStudioChapters] = useState<ChapterRecord[]>([]);
+  const [missingModelPlan, setMissingModelPlan] = useState<ModelInstallPlan | null>(null);
+  const [installingMissing, setInstallingMissing] = useState(false);
 
   const seriesList = useMemoryStore((s) => s.seriesList);
   const refreshSeriesList = useMemoryStore((s) => s.refreshSeriesList);
@@ -101,6 +105,50 @@ export function StudioPage({ isDragActive }: { isDragActive: boolean }) {
   const exportJobOutput = useDesktopStore((s) => s.exportJobOutput);
   const clearError = useDesktopStore((s) => s.clearError);
   const setScreen = useDesktopStore((s) => s.setScreen);
+  const pushToast = useDesktopStore((s) => s.pushToast);
+
+  const handleStartWithModelCheck = async () => {
+    if (isTauriRuntime()) {
+      try {
+        const plan = await tauriApi.planModelInstall({
+          sourceLanguage: studioLanguage,
+          scope: "current_language",
+          translationModelId: studioModelId,
+        });
+        if (!plan.all_required_ready) {
+          setMissingModelPlan(plan);
+          return;
+        }
+      } catch {
+        // Fall through to normal preflight/start
+      }
+    }
+    await startTranslation();
+  };
+
+  const handleInstallMissingModels = async () => {
+    if (!missingModelPlan) return;
+    const ids = missingModelPlan.items.filter((i) => i.will_download).map((i) => i.model_id);
+    if (ids.length === 0) {
+      setMissingModelPlan(null);
+      await startTranslation();
+      return;
+    }
+    setInstallingMissing(true);
+    try {
+      await tauriApi.startModelInstallQueue(ids, true);
+      setMissingModelPlan(null);
+      pushToast(
+        "info",
+        "Eksik Modeller Kuruluyor",
+        `${ids.length} model arka planda indiriliyor. Görseliniz ve ayarlarınız korunur; kurulum bitince "Türkçeye Çevir" ile devam edebilirsiniz.`
+      );
+    } catch (err) {
+      pushToast("err", "Model Kurulumu Başlatılamadı", normalizeError(err).message);
+    } finally {
+      setInstallingMissing(false);
+    }
+  };
 
   const handleOpenFile = async () => {
     const paths = await tauriApi.openImageDialog();
@@ -413,7 +461,7 @@ export function StudioPage({ isDragActive }: { isDragActive: boolean }) {
                   className="btn btn-primary"
                   style={{ flex: 1 }}
                   disabled={!importedImage || jobStarting}
-                  onClick={startTranslation}
+                  onClick={() => void handleStartWithModelCheck()}
                 >
                   <Play size={14} /> {jobStarting ? "Başlatılıyor..." : "Türkçeye Çevir"}
                 </button>
@@ -590,6 +638,67 @@ export function StudioPage({ isDragActive }: { isDragActive: boolean }) {
           </div>
         )}
       </aside>
+
+      {missingModelPlan && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true">
+          <div className="modal-card">
+            <h3 style={{ margin: "0 0 8px", fontSize: 15 }}>Eksik Gerekli Modeller</h3>
+            <p style={{ margin: "0 0 10px", color: "var(--text-secondary)", fontSize: 12.5 }}>
+              Bu çeviri için{" "}
+              <strong>
+                {missingModelPlan.missing_count + missingModelPlan.corrupted_count} gerekli model
+              </strong>{" "}
+              eksik veya bozuk.
+            </p>
+            <div className="grid-2" style={{ marginBottom: 12 }}>
+              <div className="stat-card">
+                <span className="stat-label">Toplam İndirme Boyutu</span>
+                <strong>{formatBytes(missingModelPlan.total_download_bytes)}</strong>
+              </div>
+              <div className="stat-card">
+                <span className="stat-label">Mevcut Boş Disk Alanı</span>
+                <strong>
+                  {missingModelPlan.available_disk_bytes != null
+                    ? formatBytes(missingModelPlan.available_disk_bytes)
+                    : "Bilinmiyor"}
+                </strong>
+              </div>
+            </div>
+            <ul style={{ margin: "0 0 12px", paddingLeft: 18, fontSize: 12, color: "var(--text-secondary)" }}>
+              {missingModelPlan.items
+                .filter((i) => i.will_download)
+                .map((i) => (
+                  <li key={i.model_id}>
+                    <strong>{i.display_name}</strong> ({formatBytes(i.download_bytes)})
+                  </li>
+                ))}
+            </ul>
+            {!missingModelPlan.has_sufficient_disk_space && (
+              <div className="alert alert-err" style={{ marginBottom: 12 }}>
+                Yeterli boş disk alanı yok. Depolama Yönetimi ekranından önbellek temizleyin.
+              </div>
+            )}
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setMissingModelPlan(null)}
+              >
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={installingMissing || !missingModelPlan.has_sufficient_disk_space}
+                onClick={() => void handleInstallMissingModels()}
+              >
+                <Download size={14} />{" "}
+                {installingMissing ? "Başlatılıyor..." : "Eksik Modelleri Yükle"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

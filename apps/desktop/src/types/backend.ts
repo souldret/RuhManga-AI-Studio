@@ -214,6 +214,73 @@ export interface JobListEntry {
   updated_unix_ms: number;
 }
 
+export interface ModelInstallPlanItem {
+  model_id: string;
+  display_name: string;
+  category: string;
+  status: "ready" | "missing" | "corrupted" | "downloading" | "optional";
+  required: boolean;
+  download_bytes: number;
+  installed_bytes: number;
+  will_download: boolean;
+  force_redownload: boolean;
+  reason: string;
+}
+
+export interface ModelInstallPlan {
+  scope: string;
+  source_language: string;
+  translation_model_id: string;
+  items: ModelInstallPlanItem[];
+  missing_count: number;
+  corrupted_count: number;
+  ready_count: number;
+  total_download_bytes: number;
+  estimated_temp_bytes: number;
+  available_disk_bytes?: number | null;
+  has_sufficient_disk_space: boolean;
+  all_required_ready: boolean;
+}
+
+export type BulkJobDeleteMode = "clear_cache_only" | "delete_workspace";
+
+export interface JobStorageSummary {
+  job_id: string;
+  workspace_bytes: number;
+  cache_bytes: number;
+  has_editor_document: boolean;
+  is_active: boolean;
+}
+
+export interface BulkJobDeletePlan {
+  mode: BulkJobDeleteMode;
+  requested_count: number;
+  eligible_count: number;
+  skipped_active_count: number;
+  estimated_reclaimable_bytes: number;
+  affected_editor_docs_count: number;
+  items: JobStorageSummary[];
+}
+
+export interface BulkJobDeleteItemResult {
+  job_id: string;
+  deleted: boolean;
+  skipped_reason?: string | null;
+  error?: string | null;
+  freed_bytes: number;
+}
+
+export interface BulkJobDeleteReport {
+  mode: BulkJobDeleteMode;
+  requested_count: number;
+  deleted_count: number;
+  skipped_count: number;
+  failed_count: number;
+  estimated_reclaimable_bytes: number;
+  actual_freed_bytes: number;
+  items: BulkJobDeleteItemResult[];
+}
+
 export interface StageExecutionRecord {
   stage: string;
   status: string;
@@ -415,6 +482,7 @@ export interface ModelDownloadProgressEvent {
   downloaded_bytes: number;
   total_bytes: number;
   percent: number;
+  speed_bytes_per_sec?: number | null;
 }
 
 export interface ModelDownloadFinishedEvent {

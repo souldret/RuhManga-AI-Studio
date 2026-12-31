@@ -227,12 +227,17 @@ export function App() {
           } else if (event.payload.type === "drop") {
             setIsDragActive(false);
             if (event.payload.paths.length > 0) {
-              if (event.payload.paths.length === 1) {
+              const first = (event.payload.paths[0] ?? "").toLowerCase();
+              const isArchiveOrMulti =
+                event.payload.paths.length > 1 ||
+                first.endsWith(".zip") ||
+                first.endsWith(".cbz");
+              if (!isArchiveOrMulti && useDesktopStore.getState().screen !== "batch") {
                 useDesktopStore.getState().setScreen("studio");
                 void useDesktopStore.getState().importImagePaths(event.payload.paths);
               } else {
                 useDesktopStore.getState().setScreen("batch");
-                useBatchStore.getState().openWizard(null);
+                useBatchStore.getState().addQuickPendingPaths(event.payload.paths);
               }
             }
           }
@@ -281,7 +286,7 @@ export function App() {
           {!sidebarCollapsed && (
             <div style={{ minWidth: 0 }}>
               <div className="brand-title">RuhManga Studio</div>
-              <div className="brand-subtitle">v{appInfo?.version ?? "1.0.0-rc.9"} · Yerel AI</div>
+              <div className="brand-subtitle">v{appInfo?.version ?? "1.0.0-rc.10"} · Yerel AI</div>
             </div>
           )}
         </div>

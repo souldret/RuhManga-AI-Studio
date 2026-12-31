@@ -285,6 +285,32 @@ pub fn remove_job(state: State<'_, Arc<DesktopAppState>>, job_id: String) -> Des
     state.remove_job(&job_id)
 }
 
+#[tauri::command]
+pub fn get_jobs_storage_summary(
+    state: State<'_, Arc<DesktopAppState>>,
+    job_ids: Vec<String>,
+) -> DesktopResult<Vec<crate::state::JobStorageSummary>> {
+    state.get_jobs_storage_summary(&job_ids)
+}
+
+#[tauri::command]
+pub fn plan_bulk_job_delete(
+    state: State<'_, Arc<DesktopAppState>>,
+    job_ids: Vec<String>,
+    mode: crate::state::BulkJobDeleteMode,
+) -> DesktopResult<crate::state::BulkJobDeletePlan> {
+    state.plan_bulk_job_delete(&job_ids, mode)
+}
+
+#[tauri::command]
+pub fn execute_bulk_job_delete(
+    state: State<'_, Arc<DesktopAppState>>,
+    job_ids: Vec<String>,
+    mode: crate::state::BulkJobDeleteMode,
+) -> DesktopResult<crate::state::BulkJobDeleteReport> {
+    state.execute_bulk_job_delete(&job_ids, mode)
+}
+
 // ---------------------------------------------------------------------------
 // Model Management commands
 // ---------------------------------------------------------------------------
@@ -331,6 +357,46 @@ pub fn cancel_model_download(
     model_id: String,
 ) -> DesktopResult<()> {
     state.cancel_model_download(&model_id)
+}
+
+#[tauri::command]
+pub fn plan_model_install(
+    state: State<'_, Arc<DesktopAppState>>,
+    source_language: Option<String>,
+    scope: Option<String>,
+    translation_model_id: Option<String>,
+) -> DesktopResult<crate::state::ModelInstallPlan> {
+    state.plan_model_install(
+        source_language.as_deref(),
+        scope.as_deref(),
+        translation_model_id.as_deref(),
+    )
+}
+
+#[tauri::command]
+pub fn start_model_install_queue(
+    app: AppHandle,
+    state: State<'_, Arc<DesktopAppState>>,
+    model_ids: Vec<String>,
+    force_corrupted: Option<bool>,
+) -> DesktopResult<Vec<String>> {
+    let app_prog = app.clone();
+    let app_fin = app;
+    state.inner().start_model_install_queue(
+        model_ids,
+        force_corrupted.unwrap_or(true),
+        move |prog| {
+            let _ = app_prog.emit("model://download-progress", prog);
+        },
+        move |fin| {
+            let _ = app_fin.emit("model://download-finished", fin);
+        },
+    )
+}
+
+#[tauri::command]
+pub fn cancel_all_model_downloads(state: State<'_, Arc<DesktopAppState>>) -> DesktopResult<usize> {
+    state.cancel_all_model_downloads()
 }
 
 #[tauri::command]

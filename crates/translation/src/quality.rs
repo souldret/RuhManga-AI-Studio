@@ -49,13 +49,14 @@ pub fn evaluate_translation_quality(
         reasons.push(TranslationReviewReason::TruncatedOutput);
     }
 
-    // 1. Untranslated source check (ignore pure numbers/punctuation/very short symbols like "HP 500", "?!").
+    // 1. Untranslated source check (ignore pure numbers/punctuation/system tags/single proper names).
     let src_has_letters = src_trimmed.chars().any(|c| c.is_alphabetic());
     if src_has_letters
         && source_lang != target_lang
         && src_trimmed.chars().count() >= 4
         && trimmed.eq_ignore_ascii_case(src_trimmed)
         && !is_short_preserved_system_tag(src_trimmed)
+        && !is_single_proper_name_or_honorific(src_trimmed)
     {
         reasons.push(TranslationReviewReason::UntranslatedSource);
     }
@@ -200,6 +201,99 @@ fn is_short_preserved_system_tag(s: &str) -> bool {
     s.len() <= 14 && (s.contains("HP") || s.contains("MP") || s.contains("LV.") || s.contains("XP"))
 }
 
+/// Returns `true` when `s` is a single proper noun or Japanese name + honorific
+/// (e.g., `"Urumin."`, `"Kimiya!"`, `"Kimiya-kun."`) whose Turkish form is legitimately identical.
+fn is_single_proper_name_or_honorific(s: &str) -> bool {
+    let trimmed = s.trim();
+    if trimmed.contains(char::is_whitespace) {
+        return false;
+    }
+    let core = trimmed.trim_matches(|c: char| !c.is_alphanumeric() && c != '-');
+    if core.len() < 3 || core.len() > 24 {
+        return false;
+    }
+    if !core.chars().all(|c| c.is_ascii_alphabetic() || c == '-') {
+        return false;
+    }
+    let lower = core.to_ascii_lowercase();
+    if lower.ends_with("-kun")
+        || lower.ends_with("-san")
+        || lower.ends_with("-chan")
+        || lower.ends_with("-sama")
+        || lower.ends_with("-senpai")
+        || lower.ends_with("-sensei")
+    {
+        return true;
+    }
+    !matches!(
+        lower.as_str(),
+        "wait"
+            | "stop"
+            | "sorry"
+            | "hello"
+            | "thanks"
+            | "please"
+            | "never"
+            | "always"
+            | "maybe"
+            | "really"
+            | "right"
+            | "about"
+            | "after"
+            | "before"
+            | "because"
+            | "enough"
+            | "nothing"
+            | "something"
+            | "everyone"
+            | "anything"
+            | "sure"
+            | "fine"
+            | "good"
+            | "great"
+            | "what"
+            | "when"
+            | "where"
+            | "why"
+            | "okay"
+            | "well"
+            | "look"
+            | "help"
+            | "come"
+            | "here"
+            | "there"
+            | "then"
+            | "very"
+            | "more"
+            | "much"
+            | "just"
+            | "only"
+            | "even"
+            | "still"
+            | "back"
+            | "down"
+            | "over"
+            | "away"
+            | "again"
+            | "done"
+            | "true"
+            | "false"
+            | "start"
+            | "finish"
+            | "pardon"
+            | "excuse"
+            | "marvelous"
+            | "quiet"
+            | "listen"
+            | "forget"
+            | "remember"
+            | "promise"
+            | "believe"
+            | "understand"
+            | "welcome"
+    )
+}
+
 fn looks_like_system_stat_window(s: &str) -> bool {
     s.contains("HP")
         || s.contains("MP")
@@ -338,5 +432,44 @@ mod tests {
                 .review_reasons
                 .contains(&TranslationReviewReason::WrongLanguage)
         );
+    }
+
+    #[test]
+    fn proper_names_and_honorifics_are_not_flagged_untranslated() {
+        let q_name = evaluate_translation_quality(
+            "URUMIN.",
+            "Urumin.",
+            TranslationLanguage::English,
+            TranslationLanguage::Turkish,
+            TranslationProfile::General,
+            &[],
+            Some("stop"),
+            false,
+        );
+        assert!(!q_name.requires_review);
+
+        let q_hon = evaluate_translation_quality(
+            "Kimiya-kun.",
+            "Kimiya-kun.",
+            TranslationLanguage::English,
+            TranslationLanguage::Turkish,
+            TranslationProfile::General,
+            &[],
+            Some("stop"),
+            false,
+        );
+        assert!(!q_hon.requires_review);
+
+        let q_word = evaluate_translation_quality(
+            "SORRY",
+            "SORRY",
+            TranslationLanguage::English,
+            TranslationLanguage::Turkish,
+            TranslationProfile::General,
+            &[],
+            Some("stop"),
+            false,
+        );
+        assert!(q_word.requires_review);
     }
 }

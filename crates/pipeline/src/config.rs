@@ -265,7 +265,7 @@ impl PipelineConfig {
         };
         let mut cln = CleanerConfig {
             mode: CleaningMode::Auto,
-            free_text_policy: FreeTextCleaningPolicy::ReviewOnly,
+            free_text_policy: FreeTextCleaningPolicy::DialogueAndNarration,
             overwrite_outputs: true,
             ..CleanerConfig::default()
         };

@@ -8,7 +8,63 @@ use crate::error::OcrResultError;
 
 /// Version tag embedded in pipeline OCR cache keys so line-extraction upgrades
 /// automatically invalidate stale cached OCR results without touching manual edits.
-pub const OCR_LINE_EXTRACTION_VERSION: &str = "v3-ink-intersect-valley-split";
+pub const OCR_LINE_EXTRACTION_VERSION: &str = "v4-polarity-orient-fix";
+
+/// Detects region-local dark-background / white-text polarity (e.g., black shout or thought
+/// bubbles with white lettering) and returns a locally inverted RGB8/Grayscale8 crop so
+/// horizontal recognizers trained on dark-on-light text read cleanly.
+///
+/// Strictly region-local: never mutates the full page or low-contrast artwork.
+pub fn normalize_crop_polarity_for_ocr(crop: &ImageBuffer) -> OcrResultError<(ImageBuffer, bool)> {
+    let w = crop.width() as usize;
+    let h = crop.height() as usize;
+    let total = w * h;
+    if total < 16 {
+        return Ok((crop.clone(), false));
+    }
+    let gray = crop.to_grayscale8(Some([255, 255, 255]))?;
+    let gbytes = gray.as_bytes();
+    let mut hist = [0usize; 256];
+    for &b in gbytes {
+        hist[usize::from(b)] += 1;
+    }
+    let half = total / 2;
+    let mut acc = 0usize;
+    let mut bg_luma = 255u8;
+    for (val, &cnt) in hist.iter().enumerate() {
+        acc += cnt;
+        if acc > half {
+            bg_luma = val as u8;
+            break;
+        }
+    }
+    if bg_luma >= 95 {
+        return Ok((crop.clone(), false));
+    }
+    let bright_thresh = bg_luma.saturating_add(55);
+    let bright_count = gbytes.iter().filter(|&&v| v >= bright_thresh).count();
+    let bright_ratio = (bright_count as f64) / (total as f64);
+    if !(0.015..=0.65).contains(&bright_ratio) {
+        return Ok((crop.clone(), false));
+    }
+
+    let inverted: Vec<u8> = match crop.format() {
+        PixelFormat::Grayscale8 => crop.as_bytes().iter().map(|&b| 255u8 - b).collect(),
+        PixelFormat::Rgb8 => crop.as_bytes().iter().map(|&b| 255u8 - b).collect(),
+        PixelFormat::Rgba8 => {
+            let mut out = Vec::with_capacity(crop.as_bytes().len());
+            for px in crop.as_bytes().as_chunks::<4>().0 {
+                out.push(255u8 - px[0]);
+                out.push(255u8 - px[1]);
+                out.push(255u8 - px[2]);
+                out.push(px[3]);
+            }
+            out
+        }
+    };
+    let buf = ImageBuffer::from_raw(crop.size(), crop.format(), inverted)?;
+    Ok((buf, true))
+}
 
 /// Extracted single text line inside a region crop (local coordinates).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

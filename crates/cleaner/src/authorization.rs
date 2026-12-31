@@ -337,6 +337,16 @@ fn evaluate_region_authorization(
                         .to_owned(),
                 );
             }
+            FreeTextCleaningPolicy::DialogueAndNarration => {
+                let text = ocr.map(|o| o.normalized_text.as_str()).unwrap_or("");
+                if !is_free_text_dialogue_or_narration(text) {
+                    return (
+                        CleaningAuthorization::Preserved,
+                        "free_text_policy=dialogue_and_narration preserved non-dialogue SFX/credits/noise FreeText"
+                            .to_owned(),
+                    );
+                }
+            }
             FreeTextCleaningPolicy::AuthorizedOnly => {}
         }
     }
@@ -493,14 +503,22 @@ fn evaluate_region_authorization(
             ),
         );
     }
-    let tr_review = t.requires_review
+    // Allow non-blocking review notes (e.g. upstream OCR confidence hint) when translation quality
+    // explicitly verified `ready_for_downstream_typesetting == true` with a valid Turkish output.
+    let downstream_ready = t
+        .quality
+        .as_ref()
+        .map(|q| q.ready_for_downstream_typesetting)
+        .unwrap_or(false);
+    let tr_review = (t.requires_review
         || t.status == "review_required"
-        || t.quality.as_ref().is_some_and(|q| q.requires_review);
+        || t.quality.as_ref().is_some_and(|q| q.requires_review))
+        && !downstream_ready;
     if tr_review && !config.allow_translation_review_regions {
         return (
             CleaningAuthorization::ReviewRequired,
             format!(
-                "translation `{}` flagged requires_review=true; preserving source text until reviewed",
+                "translation `{}` flagged requires_review=true (blocking); preserving source text until reviewed",
                 t.translation_id
             ),
         );
@@ -515,6 +533,45 @@ fn evaluate_region_authorization(
             det.id, s.region_id, o.ocr_region_id, t.translation_id
         ),
     )
+}
+
+/// Semantic heuristic separating readable multi-word dialogue / internal monologue / narration
+/// outside speech bubbles from scanlation credits, URLs, short SFX, and stray OCR noise.
+fn is_free_text_dialogue_or_narration(text: &str) -> bool {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return false;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if lower.contains("http://")
+        || lower.contains("https://")
+        || lower.contains("ko-fi.com")
+        || lower.contains("paypal.me")
+        || lower.contains("trakteer.id")
+        || lower.contains("patreon.com")
+        || lower.contains("discord.gg")
+        || lower.contains("roliascan")
+        || lower.contains(".com/")
+        || lower.contains(".net/")
+        || lower.contains(".org/")
+    {
+        return false;
+    }
+    let words: Vec<&str> = trimmed
+        .split_whitespace()
+        .filter(|w| w.chars().any(|c| c.is_alphabetic()))
+        .collect();
+    let alpha_count = trimmed.chars().filter(|c| c.is_alphabetic()).count();
+    // Require at least 2 alphabetic words and >= 8 letters to distinguish real dialogue/narration
+    // from single-word SFX ("JUMP!", "THMP", "Wowww") or stray characters ("T", "W", "N / N").
+    if words.len() < 2 || alpha_count < 8 {
+        return false;
+    }
+    // Reject repeated-word sound effects like "Nod nod" or "Ha ha".
+    if words.len() == 2 && words[0].eq_ignore_ascii_case(words[1]) {
+        return false;
+    }
+    true
 }
 
 fn validate_upstream_identities(

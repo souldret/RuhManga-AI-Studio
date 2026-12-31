@@ -26,10 +26,13 @@ use tracing::warn;
 use crate::config::{OcrConfig, OcrFreeTextPolicy, OcrLanguage, TextOrientation};
 use crate::error::{OcrError, OcrResultError};
 use crate::lines::{
-    enhance_contrast_for_retry, estimate_crop_ink_std, extract_text_lines, rotate_90_ccw,
+    enhance_contrast_for_retry, estimate_crop_ink_std, extract_text_lines,
+    normalize_crop_polarity_for_ocr, rotate_90_ccw,
 };
 use crate::manga_ocr::MangaOcrSession;
-use crate::normalization::{analyze_unicode_script, normalize_ocr_text};
+use crate::normalization::{
+    analyze_unicode_script, normalize_ocr_text, repair_latin_digit_confusables,
+};
 use crate::paddle_ocr::PaddleRecognizerSession;
 use crate::quality::{evaluate_ocr_quality, prefer_candidate_b};
 use crate::types::{
@@ -655,6 +658,10 @@ impl OcrEngine {
                         }
                         ambiguous_lang = false;
                         self.last_auto_language = Some(OcrLanguage::English);
+                    } else {
+                        best_pass.effective_language = OcrLanguage::English;
+                        ambiguous_lang = false;
+                        self.last_auto_language = Some(OcrLanguage::English);
                     }
                 }
                 DetectedScript::HanOnly => {
@@ -927,18 +934,25 @@ impl OcrEngine {
                 // Split multi-line bubbles into individual horizontal lines (or vertical columns).
                 // English manga dialogue inside tall narrow bubbles is stacked horizontally —
                 // never auto-classify English as vertical and rotate it 90 degrees CCW!
-                let requested_orient = if effective_lang == OcrLanguage::English
-                    && matches!(
-                        cfg.orientation,
-                        TextOrientation::Auto | TextOrientation::Unknown
-                    ) {
-                    TextOrientation::Horizontal
-                } else {
-                    cfg.orientation
-                };
+                let requested_orient =
+                    if matches!(effective_lang, OcrLanguage::English | OcrLanguage::Korean)
+                        && matches!(
+                            cfg.orientation,
+                            TextOrientation::Auto | TextOrientation::Unknown
+                        )
+                    {
+                        TextOrientation::Horizontal
+                    } else {
+                        cfg.orientation
+                    };
+                // Region-local polarity normalization: invert white-on-black dark bubbles locally
+                // so horizontal PaddleOCR reads dark-on-light glyphs accurately.
+                let (ocr_crop_owned, _polarity_inverted) =
+                    normalize_crop_polarity_for_ocr(crop_buf)?;
+                let ocr_crop = &ocr_crop_owned;
                 let t_line = Instant::now();
                 let (extracted_lines, orient) =
-                    extract_text_lines(crop_buf, seg_mask, requested_orient)?;
+                    extract_text_lines(ocr_crop, seg_mask, requested_orient)?;
                 timing.line_extraction_ms += t_line.elapsed().as_secs_f64() * 1000.0;
 
                 let mut line_records = Vec::with_capacity(extracted_lines.len());
@@ -949,7 +963,7 @@ impl OcrEngine {
                 let mut total_tokens = 0usize;
 
                 for (lidx, line) in extracted_lines.iter().enumerate() {
-                    let sub_crop = crop_buf.crop(line.local_rect, CropBoundsPolicy::Strict)?;
+                    let sub_crop = ocr_crop.crop(line.local_rect, CropBoundsPolicy::Strict)?;
                     // For vertical columns fed to a horizontal PaddleOCR recognizer, recognize upright
                     // characters or rotate 90 CCW if aspect is extreme vertical Latin.
                     let (line_input, rot_deg) = if orient == TextOrientation::Vertical
@@ -1044,7 +1058,14 @@ impl OcrEngine {
                 }
 
                 let raw_text = raw_parts.join("\n");
-                let normalized_text = normalize_ocr_text(&norm_parts.join("\n"), cfg.apply_nfkc);
+                let normalized_base = normalize_ocr_text(&norm_parts.join("\n"), cfg.apply_nfkc);
+                let normalized_text = if effective_lang == OcrLanguage::English
+                    || analyze_unicode_script(&normalized_base).classify() == DetectedScript::Latin
+                {
+                    repair_latin_digit_confusables(&normalized_base)
+                } else {
+                    normalized_base
+                };
                 let confidence = if conf_count > 0 {
                     Some((conf_sum / (conf_count as f64)) as f32)
                 } else {

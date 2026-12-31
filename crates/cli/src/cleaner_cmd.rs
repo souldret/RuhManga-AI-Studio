@@ -59,6 +59,7 @@ impl From<CliCleaningMode> for CleaningMode {
 pub enum CliFreeTextCleaningPolicy {
     Preserve,
     ReviewOnly,
+    DialogueAndNarration,
     AuthorizedOnly,
     ManualSelection,
 }
@@ -68,6 +69,7 @@ impl From<CliFreeTextCleaningPolicy> for FreeTextCleaningPolicy {
         match v {
             CliFreeTextCleaningPolicy::Preserve => Self::Preserve,
             CliFreeTextCleaningPolicy::ReviewOnly => Self::ReviewOnly,
+            CliFreeTextCleaningPolicy::DialogueAndNarration => Self::DialogueAndNarration,
             CliFreeTextCleaningPolicy::AuthorizedOnly => Self::AuthorizedOnly,
             CliFreeTextCleaningPolicy::ManualSelection => Self::ManualSelection,
         }

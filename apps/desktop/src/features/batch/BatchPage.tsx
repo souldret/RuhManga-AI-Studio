@@ -25,6 +25,7 @@ import { useMemoryStore } from "../memory/stores/useMemoryStore";
 import { BatchConfigPanel } from "./panels/BatchConfigPanel";
 import { ExportModal } from "./panels/ExportModal";
 import { ImportWizardModal } from "./panels/ImportWizardModal";
+import { QuickBatchCard } from "./panels/QuickBatchCard";
 import { useBatchStore } from "./stores/useBatchStore";
 
 const PAGES_PER_SLICE = 12;
@@ -171,7 +172,13 @@ export function BatchPage() {
     !runningBatchId;
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", height: "100%", gap: 10 }}>
+    <div
+      className="page-scroll"
+      data-testid="batch-page-scroll"
+      style={{ gap: 12, padding: "14px 18px 28px" }}
+    >
+      <QuickBatchCard />
+
       {/* Top Toolbar */}
       <div
         className="panel"
@@ -184,8 +191,8 @@ export function BatchPage() {
         }}
       >
         <div style={{ fontWeight: 700, fontSize: 14, marginRight: 6 }}>Toplu İşlemler</div>
-        <button type="button" className="btn btn-primary" onClick={() => openWizard(seriesFilterId)}>
-          <FolderPlus size={14} /> İçe Aktar / Kuyruğa Ekle
+        <button type="button" className="btn" onClick={() => openWizard(seriesFilterId)}>
+          <FolderPlus size={14} /> İçe Aktar / Kuyruğa Ekle (Gelişmiş)
         </button>
         {canStart && (
           <button

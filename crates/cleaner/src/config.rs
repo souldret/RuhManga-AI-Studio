@@ -40,6 +40,9 @@ pub enum FreeTextCleaningPolicy {
     Preserve,
     /// Never auto-clean; emit explicit `ReviewRequired` authorization status.
     ReviewOnly,
+    /// Default fansub policy: authorize multi-word dialogue, internal monologue, and
+    /// narration outside bubbles while preserving SFX, credits, URLs, and short noise.
+    DialogueAndNarration,
     /// Allow cleaning ONLY when detection, segmentation, OCR, and translation are all clean & safe.
     AuthorizedOnly,
     /// Allowed only via explicit manual user selection.
